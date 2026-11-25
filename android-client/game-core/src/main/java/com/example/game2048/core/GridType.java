@@ -1,16 +1,41 @@
 package com.example.game2048.core;
 
+import java.util.List;
+import java.util.Arrays;
+import java.util.Collections;
+
 public enum GridType {
-    SQUARE(4),
-    HEXAGONAL(6);
+    SQUARE(Arrays.asList(
+        Direction.UP,
+        Direction.DOWN,
+        Direction.LEFT,
+        Direction.RIGHT
+    )),
 
-    private final int directionCount;
+    HEXAGONAL(Arrays.asList(
+        Direction.LEFT,
+        Direction.RIGHT,
+        Direction.UPPER_LEFT,
+        Direction.UPPER_RIGHT,
+        Direction.LOWER_LEFT,
+        Direction.LOWER_RIGHT
+    ));
 
-    GridType(int directionCount) {
-        this.directionCount = directionCount;
+    private final List<Direction> directions;
+
+    GridType(List<Direction> directions) {
+        this.directions = Collections.unmodifiableList(directions);;
     }
 
-    public int getDirectionCount() {
-        return directionCount;
+    public List<Direction> getDirections() {
+        return directions;
+    }
+
+    public int getDirectionsCount() {
+        return directions.size();
+    }
+
+    public boolean supports(Direction direction) {
+        return directions.contains(direction);
     }
 }

@@ -52,11 +52,11 @@ private fun AppContent() {
         )
 
         Text(
-            text = "Square: ${GridType.SQUARE.directionCount} directions"
+            text = "Square: ${GridType.SQUARE.getDirectionsCount()} directions"
         )
 
         Text(
-            text = "Hexagonal: ${GridType.HEXAGONAL.directionCount} directions"
+            text = "Hexagonal: ${GridType.HEXAGONAL.getDirectionsCount()} directions"
         )
     }
 }
