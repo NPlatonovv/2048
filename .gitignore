@@ -1,0 +1,32 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Gradle
+.gradle/
+**/build/
+**/.gradle/
+**/local.properties/
+
+# Android
+*.apk
+*.aab
+*.hprof
+*.keystore
+*.jks
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Maven
+**/target/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Operating system
+.DS_Store
+Thumbs.db
