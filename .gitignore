@@ -1,31 +1,26 @@
 # IDE
 .idea/
-*.iml
 .vscode/
+*.iml
+
+# Java
+*.class
+bin/
 
 # Gradle
 .gradle/
-**/build/
-**/.gradle/
-**/local.properties/
-
-# Android
-*.apk
-*.aab
-*.hprof
-*.keystore
-*.jks
-captures/
-.externalNativeBuild/
-.cxx/
+build/
 
 # Maven
-**/target/
+target/
 
 # Environment
 .env
 .env.*
 !.env.example
+
+# Logs
+*.log
 
 # Operating system
 .DS_Store
