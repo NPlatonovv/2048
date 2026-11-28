@@ -1,44 +1,35 @@
 package com.example.game2048.core;
 
-import java.util.Objects;
-import java.util.Set;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Queue;
+import java.util.Set;
 
 public final class BoardDefinition {
 
     private final GridType gridType;
     private final Set<CellPosition> cells;
 
-    public BoardDefinition(
-        GridType gridType,
-        Set<CellPosition> cells
-    ) {
+    public BoardDefinition(GridType gridType, Set<CellPosition> cells) {
         this.gridType = gridType;
         Objects.requireNonNull(cells);
 
         Set<CellPosition> copy = new HashSet<>(cells);
 
         if (copy.contains(null)) {
-            throw new IllegalArgumentException(
-                    "Board cells must not contain null"
-            );
+            throw new IllegalArgumentException("Board cells must not contain null");
         }
 
         this.cells = Collections.unmodifiableSet(copy);
 
         if (this.cells.size() < 2) {
-            throw new IllegalArgumentException(
-                "Board must contain at least two cells"
-            );
+            throw new IllegalArgumentException("Board must contain at least two cells");
         }
 
-        if (isConnected()) {
-            throw new IllegalArgumentException(
-                "Board cells must be connected"
-            );
+        if (!isConnected()) {
+            throw new IllegalArgumentException("Board cells must be connected");
         }
     }
 
@@ -59,7 +50,7 @@ public final class BoardDefinition {
     }
 
     //TODO: Нужно ещё раз изучить
-    // Проверка связности (алгоритм поиска в ширину (BFS)) 
+    // Проверка связности (алгоритм поиска в ширину (BFS))
     private boolean isConnected() {
         Set<CellPosition> visited = new HashSet<>();
         Queue<CellPosition> queue = new ArrayDeque<>();
@@ -69,7 +60,7 @@ public final class BoardDefinition {
         visited.add(start);
         queue.add(start);
 
-        while(!queue.isEmpty()) {
+        while (!queue.isEmpty()) {
             CellPosition current = queue.remove();
 
             for (Direction direction : gridType.getDirections()) {

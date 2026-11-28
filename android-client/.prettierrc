@@ -1,0 +1,8 @@
+{
+  "plugins": ["prettier-plugin-java"],
+  "tabWidth": 4,
+  "useTabs": false,
+  "printWidth": 120,
+  "trailingComma": "none",
+  "endOfLine": "lf"
+}
