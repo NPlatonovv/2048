@@ -9,7 +9,8 @@ data class GameUiState(
     val gameState: GameState? = null,
     val canUndo: Boolean = false,
     val errorMessage: String? = null,
-    val bestScore: Long = 0L
+    val bestScore: Long = 0L,
+    val isPaused: Boolean = false
 ) {
     val canContinue: Boolean
         get() = gameState?.status == GameStatus.ACTIVE ||
@@ -20,4 +21,9 @@ data class GameUiState(
 
     val status: GameStatus?
         get() = gameState?.status
+
+    val canMove: Boolean
+        get() = status == GameStatus.ACTIVE &&
+                !isPaused &&
+                errorMessage == null
 }

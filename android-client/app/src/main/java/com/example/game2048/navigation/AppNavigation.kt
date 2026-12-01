@@ -2,15 +2,20 @@ package com.example.game2048.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.game2048.domain.board.StandardBoard
 import com.example.game2048.ui.boardselection.SelectBoardScreen
 import com.example.game2048.ui.game.GameScreen
 import com.example.game2048.ui.game.GameViewModel
+import com.example.game2048.ui.game.dialogs.ReplaceGameConfirmationDialog
 import com.example.game2048.ui.menu.MainMenuScreen
 
 @Composable
@@ -22,6 +27,20 @@ fun AppNavigation(
 
     val uiState by gameViewModel.uiState
         .collectAsStateWithLifecycle()
+
+    val startGame: (StandardBoard) -> Unit = { board ->
+        gameViewModel.startNewGame(board)
+
+        navController.navigate(
+            Screen.GAME.route
+        ) {
+            popUpTo(Screen.MAIN_MENU.route) {
+                inclusive = false
+            }
+
+            launchSingleTop = true
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -39,6 +58,8 @@ fun AppNavigation(
                     }
                 },
                 onContinue = {
+                    gameViewModel.resumeGame()
+
                     navController.navigate(
                         Screen.GAME.route
                     ) {
@@ -52,24 +73,38 @@ fun AppNavigation(
         }
 
         composable(Screen.SELECT_BOARD.route) {
+            var pendingBoardId by rememberSaveable {
+                mutableStateOf<String?>(null)
+            }
+
             SelectBoardScreen(
                 onBack = {
                     navController.popBackStack()
                 },
                 onPlay = { board ->
-                    gameViewModel.startNewGame(board)
-
-                    navController.navigate(
-                        Screen.GAME.route
-                    ) {
-                        popUpTo(Screen.MAIN_MENU.route) {
-                            inclusive = false
-                        }
-
-                        launchSingleTop = true
+                    if (gameViewModel.uiState.value.canContinue) {
+                        pendingBoardId = board.id
+                    } else {
+                        startGame(board)
                     }
                 }
             )
+
+            val pendingBoard = pendingBoardId?.let {
+                StandardBoard.findById(it)
+            }
+
+            if (pendingBoard != null) {
+                ReplaceGameConfirmationDialog(
+                    onConfirm = {
+                        pendingBoardId = null
+                        startGame(pendingBoard)
+                    },
+                    onCancel = {
+                        pendingBoardId = null
+                    }
+                )
+            }
         }
 
         composable(Screen.GAME.route) {
@@ -77,10 +112,23 @@ fun AppNavigation(
                 uiState = uiState,
                 onMove = gameViewModel::move,
                 onUndo = gameViewModel::undo,
+                onPause = gameViewModel::pauseGame,
+                onResume = gameViewModel::resumeGame,
                 onRestart = gameViewModel::restartGame,
                 onKeepPlaying = gameViewModel::keepPlaying,
                 onFinishGame = gameViewModel::finishGame,
                 onDismissError = gameViewModel::dismissError,
+                onNewGame = {
+                    navController.navigate(
+                        Screen.SELECT_BOARD.route
+                    ) {
+                        popUpTo(Screen.MAIN_MENU.route) {
+                            inclusive = false
+                        }
+
+                        launchSingleTop = true
+                    }
+                },
                 onMainMenu = {
                     navController.popBackStack(
                         Screen.MAIN_MENU.route,

@@ -407,6 +407,136 @@ class GameViewModelTest {
         )
     }
 
+    @Test
+    fun shouldPauseActiveGame() {
+        viewModel.startNewGame(
+            StandardBoard.SQUARE_4
+        )
+
+        val before = viewModel.uiState.value.gameState
+
+        viewModel.pauseGame()
+
+        val state = viewModel.uiState.value
+
+        assertTrue(state.isPaused)
+        assertFalse(state.canMove)
+        assertTrue(state.canContinue)
+
+        assertSame(before, state.gameState)
+    }
+
+    @Test
+    fun shouldResumePausedGame() {
+        viewModel.startNewGame(
+            StandardBoard.SQUARE_4
+        )
+
+        viewModel.pauseGame()
+        viewModel.resumeGame()
+
+        val state = viewModel.uiState.value
+
+        assertFalse(state.isPaused)
+        assertTrue(state.canMove)
+    }
+
+    @Test
+    fun shouldIgnoreMovesDuringPause() {
+        prepareGame(
+            tiles = mapOf(
+                CellPosition(0, 0) to 2L,
+                CellPosition(1, 0) to 2L
+            )
+        )
+
+        viewModel.pauseGame()
+
+        val before = viewModel.uiState.value
+
+        viewModel.move(Direction.LEFT)
+
+        assertSame(
+            before,
+            viewModel.uiState.value
+        )
+
+        assertEquals(0L, before.score)
+    }
+
+    @Test
+    fun shouldIgnoreUndoDuringPause() {
+        prepareGame(
+            tiles = mapOf(
+                CellPosition(0, 0) to 2L,
+                CellPosition(1, 0) to 2L
+            )
+        )
+
+        viewModel.move(Direction.LEFT)
+        viewModel.pauseGame()
+
+        val before = viewModel.uiState.value
+
+        viewModel.undo()
+
+        assertSame(
+            before,
+            viewModel.uiState.value
+        )
+
+        assertEquals(4L, before.score)
+        assertTrue(before.canUndo)
+    }
+
+    @Test
+    fun shouldClearPauseAfterRestart() {
+        viewModel.startNewGame(
+            StandardBoard.SQUARE_4
+        )
+
+        viewModel.pauseGame()
+        viewModel.restartGame()
+
+        val state = viewModel.uiState.value
+
+        assertFalse(state.isPaused)
+        assertTrue(state.canMove)
+        assertFalse(state.canUndo)
+        assertEquals(0L, state.score)
+    }
+
+    @Test
+    fun shouldNotPauseBeforeGameStarts() {
+        viewModel.pauseGame()
+
+        assertFalse(
+            viewModel.uiState.value.isPaused
+        )
+
+        assertFalse(
+            viewModel.uiState.value.canMove
+        )
+    }
+
+    @Test
+    fun shouldNotPauseDuringVictory() {
+        prepareVictoryCandidate()
+
+        viewModel.move(Direction.LEFT)
+        viewModel.pauseGame()
+
+        val state = viewModel.uiState.value
+
+        assertEquals(
+            GameStatus.VICTORY,
+            state.status
+        )
+
+        assertFalse(state.isPaused)
+        assertFalse(state.canMove)
+    }
+
     private fun prepareVictoryCandidate() {
         prepareGame(
             tiles = mapOf(

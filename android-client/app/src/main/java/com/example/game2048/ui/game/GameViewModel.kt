@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.example.game2048.core.Direction
 import com.example.game2048.core.GameEngine
 import com.example.game2048.core.GameState
+import com.example.game2048.core.GameStatus
 import com.example.game2048.domain.board.StandardBoard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +36,7 @@ class GameViewModel(
     }
 
     fun move(direction: Direction) {
-        if (!engine.hasGame()) {
+        if (!_uiState.value.canMove) {
             return
         }
 
@@ -57,9 +58,37 @@ class GameViewModel(
     }
 
     fun undo() {
+        if (!_uiState.value.canMove) {
+            return
+        }
+
         if (engine.undo()) {
             publishState()
         }
+    }
+
+    fun pauseGame() {
+        val state = _uiState.value
+
+        if (state.status != GameStatus.ACTIVE ||
+            state.errorMessage != null
+        ) {
+            return
+        }
+
+        _uiState.value = state.copy(
+            isPaused = true
+        )
+    }
+
+    fun resumeGame() {
+        if (!_uiState.value.isPaused) {
+            return
+        }
+
+        _uiState.value = _uiState.value.copy(
+            isPaused = false
+        )
     }
 
     fun keepPlaying() {
