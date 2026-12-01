@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.example.game2048.ui.menu.MainMenuScreen
+import com.example.game2048.navigation.AppNavigation
 import com.example.game2048.ui.theme.Game2048Theme
-import androidx.compose.ui.tooling.preview.Preview
 
 class MainActivity : ComponentActivity() {
 
@@ -29,13 +27,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MainMenuScreen(
-                        canContinue = false,
-                        onNewGame = null,
-                        onContinue = null,
-                        onBoards = null,
-                        onLeaderboard = null,
-                        onSettings = null,
+                    AppNavigation(
                         modifier = Modifier.windowInsetsPadding(
                             WindowInsets.safeDrawing
                         )
@@ -43,41 +35,5 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-}
-
-@Preview(
-    name = "Light Theme",
-    showBackground = true
-)
-@Composable
-private fun MainMenuLightPreview() {
-    Game2048Theme(darkTheme = false) {
-        MainMenuScreen(
-            canContinue = false,
-            onNewGame = {},
-            onContinue = {},
-            onBoards = {},
-            onLeaderboard = {},
-            onSettings = {}
-        )
-    }
-}
-
-@Preview(
-    name = "Dark Theme",
-    showBackground = true
-)
-@Composable
-private fun MainMenuDarkPreview() {
-    Game2048Theme(darkTheme = true) {
-        MainMenuScreen(
-            canContinue = false,
-            onNewGame = {},
-            onContinue = {},
-            onBoards = {},
-            onLeaderboard = {},
-            onSettings = {}
-        )
     }
 }
