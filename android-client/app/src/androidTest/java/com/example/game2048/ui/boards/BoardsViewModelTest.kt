@@ -191,6 +191,110 @@ class BoardsViewModelTest {
             assertTrue(state.browseBoards.isEmpty())
         }
 
+    @Test
+    fun shouldRequestDraftDeletion() = runBlocking {
+        val board = createDraft()
+
+        repository.saveDraft(board)
+
+        viewModel.requestDelete(board)
+
+        val state = viewModel.deletionState.value
+
+        assertSame(board, state.pendingBoard)
+        assertFalse(state.isDeleting)
+        assertEquals(1, repository.boards.first().size)
+    }
+
+    @Test
+    fun shouldCancelDraftDeletion() = runBlocking {
+        val board = createDraft()
+
+        repository.saveDraft(board)
+
+        viewModel.requestDelete(board)
+        viewModel.cancelDelete()
+
+        val state = viewModel.deletionState.value
+
+        assertNull(state.pendingBoard)
+        assertFalse(state.isDeleting)
+        assertSame(board, repository.findById(board.id))
+    }
+
+    @Test
+    fun shouldDeleteDraftAfterConfirmation() = runBlocking {
+        val board = createDraft()
+
+        repository.saveDraft(board)
+
+        viewModel.requestDelete(board)
+        viewModel.confirmDelete()
+
+        withTimeout(5000L) {
+            repository.boards.first {
+                it.isEmpty()
+            }
+        }
+
+        val state = withTimeout(5000L) {
+            viewModel.deletionState.first {
+                !it.isDeleting &&
+                        it.pendingBoard == null
+            }
+        }
+
+        assertNull(repository.findById(board.id))
+        assertNull(state.errorMessage)
+    }
+
+    @Test
+    fun shouldNotDeleteWithoutConfirmation() = runBlocking {
+        val board = createDraft()
+
+        repository.saveDraft(board)
+
+        viewModel.confirmDelete()
+
+        assertSame(
+            board,
+            repository.findById(board.id)
+        )
+
+        assertNull(
+            viewModel.deletionState.value.pendingBoard
+        )
+    }
+
+    @Test
+    fun shouldReportDeletionFailureForMissingBoard() =
+        runBlocking {
+            val board = createDraft()
+
+            viewModel.requestDelete(board)
+            viewModel.confirmDelete()
+
+            val state = withTimeout(5000L) {
+                viewModel.deletionState.first {
+                    it.errorMessage != null
+                }
+            }
+
+            assertFalse(state.isDeleting)
+            assertNull(state.pendingBoard)
+
+            assertEquals(
+                "Board could not be deleted.",
+                state.errorMessage
+            )
+
+            viewModel.dismissDeletionError()
+
+            assertNull(
+                viewModel.deletionState.value.errorMessage
+            )
+        }
+
     private fun createDraft(): CustomBoard {
         return CustomBoard.createDraft(
             name = "My Board",

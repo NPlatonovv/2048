@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -60,13 +61,8 @@ fun BoardEditorScreen(
         mutableStateOf(false)
     }
 
-    val validation = uiState.validation
-
-    val enabled =
-        !uiState.isSaving && !uiState.isSaved
-
     val requestBack: () -> Unit = {
-        if (!uiState.isSaving) {
+        if (!uiState.isSaving && !uiState.isSaved) {
             if (uiState.hasUnsavedChanges) {
                 showExitConfirmation = true
             } else {
@@ -78,6 +74,22 @@ fun BoardEditorScreen(
     BackHandler {
         requestBack()
     }
+
+    if (uiState.isLoading || uiState.loadError != null) {
+        EditorLoadingContent(
+            isLoading = uiState.isLoading,
+            errorMessage = uiState.loadError,
+            onBack = onBack,
+            modifier = modifier
+        )
+
+        return
+    }
+
+    val validation = uiState.validation
+
+    val enabled =
+        !uiState.isSaving && !uiState.isSaved
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -109,7 +121,11 @@ fun BoardEditorScreen(
                 }
 
                 Text(
-                    text = "Create Board",
+                    text = if (uiState.isEditing) {
+                        "Edit Board"
+                    } else {
+                        "Create Board"
+                    },
                     style =
                         MaterialTheme.typography.headlineSmall
                 )
@@ -292,10 +308,10 @@ fun BoardEditorScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    if (uiState.isSaving) {
-                        "Saving..."
-                    } else {
-                        "Save Draft"
+                    when {
+                        uiState.isSaving -> "Saving..."
+                        uiState.isEditing -> "Save Changes"
+                        else -> "Save Draft"
                     }
                 )
             }
@@ -364,6 +380,46 @@ fun BoardEditorScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun EditorLoadingContent(
+    isLoading: Boolean,
+    errorMessage: String?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment =
+                Alignment.CenterHorizontally,
+            verticalArrangement =
+                Arrangement.spacedBy(16.dp)
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator()
+
+                Text("Loading board...")
+            } else {
+                Text(
+                    text = errorMessage ?: "Unable to load board.",
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            TextButton(
+                onClick = onBack
+            ) {
+                Text("Back")
+            }
+        }
     }
 }
 

@@ -396,6 +396,424 @@ class AppNavigationTest {
             .assertIsDisplayed()
     }
 
+    @Test
+    fun shouldEditDraftFromMyBoards() {
+        createDraftThroughEditor()
+
+        composeTestRule
+            .onNodeWithText("Edit")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Edit Board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithTag("board_name")
+            .performTextReplacement("Updated Custom Board")
+
+        composeTestRule
+            .onNodeWithText("Save Changes")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            composeTestRule
+                .onAllNodesWithText("Updated Custom Board")
+                .fetchSemanticsNodes()
+                .isNotEmpty() &&
+                    composeTestRule
+                        .onAllNodesWithText("Draft")
+                        .fetchSemanticsNodes()
+                        .isNotEmpty()
+        }
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertDoesNotExist()
+
+        composeTestRule
+            .onNodeWithText("Updated Custom Board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onAllNodesWithText("Draft")
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun shouldRequestDraftDeletionConfirmation() {
+        createDraftThroughEditor()
+
+        composeTestRule
+            .onNodeWithText("Delete")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Delete board?")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithTag("confirm_delete_board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Cancel")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldPreserveDraftWhenDeletionIsCancelled() {
+        createDraftThroughEditor()
+
+        composeTestRule
+            .onNodeWithText("Delete")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Cancel")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Delete board?")
+            .assertDoesNotExist()
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Draft")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldRemoveDraftAfterDeletionConfirmation() {
+        createDraftThroughEditor()
+
+        composeTestRule
+            .onNodeWithText("Delete")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("confirm_delete_board")
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            composeTestRule
+                .onAllNodesWithText("No boards yet")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertDoesNotExist()
+
+        composeTestRule
+            .onNodeWithText("Delete board?")
+            .assertDoesNotExist()
+
+        composeTestRule
+            .onNodeWithText("No boards yet")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldDisablePlayWhenCustomBoardListIsEmpty() {
+        composeTestRule
+            .onNodeWithText("New Game")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Custom")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("No custom boards yet")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Play")
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun shouldStartCustomBoardFromMyBoards() {
+        createDraftThroughEditor(
+            name = "My Custom Board"
+        )
+
+        composeTestRule
+            .onNodeWithText("Play")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("game_board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Undo")
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun shouldStartCustomBoardFromSelectionScreen() {
+        createDraftThroughEditor(
+            name = "My Custom Board"
+        )
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("New Game")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Custom")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertIsDisplayed()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Play")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("game_board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldStartCustomHexagonalBoard() {
+        composeTestRule
+            .onNodeWithText("Boards")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Create Board")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("board_name")
+            .performTextInput("Honeycomb")
+
+        composeTestRule
+            .onNodeWithText("Hexagonal")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Save Draft")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            composeTestRule
+                .onAllNodesWithText("Draft")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        composeTestRule
+            .onNodeWithText("Hexagonal · 19 cells")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Play")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("game_board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Honeycomb")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldRequestConfirmationBeforeStartingCustomBoard() {
+        startGame()
+
+        returnToMainMenu()
+
+        createDraftThroughEditor(
+            name = "My Custom Board"
+        )
+
+        composeTestRule
+            .onNodeWithText("Play")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Start a new game?")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Cancel")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("New Game")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldPreserveExistingGameWhenReplacementIsCancelled() {
+        startGame()
+
+        returnToMainMenu()
+
+        createDraftThroughEditor(
+            name = "My Custom Board"
+        )
+
+        composeTestRule
+            .onNodeWithText("Play")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Cancel")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Start a new game?")
+            .assertDoesNotExist()
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Continue")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("game_board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun shouldPreserveUnfinishedCustomGameAfterDraftDeletion() {
+        createDraftThroughEditor(
+            name = "My Custom Board"
+        )
+
+        composeTestRule
+            .onNodeWithText("Play")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("game_board")
+            .assertIsDisplayed()
+
+        returnToMainMenu()
+
+        composeTestRule
+            .onNodeWithText("Boards")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Delete")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("confirm_delete_board")
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            composeTestRule
+                .onAllNodesWithText("No boards yet")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Continue")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("game_board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldStartCustomBoardAfterReplacementConfirmation() {
+        startGame()
+
+        returnToMainMenu()
+
+        createDraftThroughEditor(
+            name = "My Custom Board"
+        )
+
+        composeTestRule
+            .onNodeWithText("Play")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Start a new game?")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("New Game")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("game_board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("My Custom Board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Undo")
+            .assertIsNotEnabled()
+    }
+
     private fun openBoardSelection() {
         composeTestRule
             .onNodeWithText("New Game")
@@ -422,5 +840,35 @@ class AppNavigationTest {
         composeTestRule
             .onNodeWithText("Main Menu")
             .performClick()
+    }
+
+    private fun createDraftThroughEditor(
+        name: String = "My Custom Board"
+    ) {
+        composeTestRule
+            .onNodeWithText("Boards")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Create Board")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("board_name")
+            .performTextInput(name)
+
+        composeTestRule
+            .onNodeWithText("Save Draft")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            composeTestRule
+                .onAllNodesWithText("Draft")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
     }
 }

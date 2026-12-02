@@ -3,6 +3,7 @@ package com.example.game2048.ui.boardeditor
 import com.example.game2048.core.CellPosition
 import com.example.game2048.core.GridType
 import com.example.game2048.domain.board.BoardValidationError
+import com.example.game2048.domain.board.CustomBoard
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -247,6 +248,140 @@ class BoardEditorUiStateTest {
         )
 
         assertTrue(state.hasUnsavedChanges)
+    }
+
+    @Test
+    fun shouldInitializeEditorFromExistingDraft() {
+        val board = createExistingDraft()
+
+        val state = BoardEditorUiState.fromDraft(board)
+
+        assertTrue(state.isEditing)
+        assertSame(board, state.originalBoard)
+        assertEquals(board.title, state.name)
+        assertEquals(board.gridType, state.gridType)
+        assertEquals(
+            board.definition.cells,
+            state.selectedCells
+        )
+    }
+
+    @Test
+    fun shouldHaveNoUnsavedChangesForUnmodifiedDraft() {
+        val state = BoardEditorUiState.fromDraft(
+            createExistingDraft()
+        )
+
+        assertFalse(state.hasUnsavedChanges)
+        assertFalse(state.hasChangesToSave)
+        assertFalse(state.canSave)
+    }
+
+    @Test
+    fun shouldAllowSavingRenamedDraft() {
+        val state = BoardEditorUiState.fromDraft(
+            createExistingDraft()
+        ).copy(
+            name = "Updated Board"
+        )
+
+        assertTrue(state.hasUnsavedChanges)
+        assertTrue(state.hasChangesToSave)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun shouldAllowSavingModifiedDraftGeometry() {
+        val state = BoardEditorUiState.fromDraft(
+            createExistingDraft()
+        ).copy(
+            selectedCells =
+                EditorGrid.initialCells(GridType.SQUARE) -
+                        CellPosition(2, 2)
+        )
+
+        assertEquals(15, state.cellCount)
+        assertTrue(state.hasUnsavedChanges)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun shouldRestoreOriginalShapeForEditedDraft() {
+        val board = CustomBoard.createDraft(
+            name = "Custom Shape",
+            gridType = GridType.SQUARE,
+            cells = EditorGrid.initialCells(GridType.SQUARE) -
+                    CellPosition(3, 3)
+        )
+
+        val state = BoardEditorUiState.fromDraft(board)
+
+        assertEquals(
+            board.definition.cells,
+            state.initialCellsFor(GridType.SQUARE)
+        )
+
+        assertEquals(
+            15,
+            state.initialCellsFor(GridType.SQUARE).size
+        )
+
+        assertEquals(
+            19,
+            state.initialCellsFor(GridType.HEXAGONAL).size
+        )
+    }
+
+    @Test
+    fun shouldDisableSavingAfterRevertingDraftChanges() {
+        val original = createExistingDraft()
+
+        val modified = BoardEditorUiState
+            .fromDraft(original)
+            .copy(
+                name = "Updated Board",
+                selectedCells = emptySet()
+            )
+
+        val restored = modified.copy(
+            name = original.title,
+            selectedCells = original.definition.cells
+        )
+
+        assertFalse(restored.hasUnsavedChanges)
+        assertFalse(restored.canSave)
+    }
+
+    @Test
+    fun shouldDisableSavingWhileDraftIsLoading() {
+        val state = BoardEditorUiState(
+            name = "My Board",
+            isLoading = true
+        )
+
+        assertFalse(state.canSave)
+        assertFalse(state.hasUnsavedChanges)
+    }
+
+    @Test
+    fun shouldDisableSavingAfterDraftLoadingFailure() {
+        val state = BoardEditorUiState(
+            name = "My Board",
+            loadError = "Board not found."
+        )
+
+        assertFalse(state.canSave)
+        assertFalse(state.hasUnsavedChanges)
+    }
+
+    private fun createExistingDraft(): CustomBoard {
+        return CustomBoard.createDraft(
+            name = "My Board",
+            gridType = GridType.SQUARE,
+            cells = EditorGrid.initialCells(
+                GridType.SQUARE
+            )
+        )
     }
 }
 

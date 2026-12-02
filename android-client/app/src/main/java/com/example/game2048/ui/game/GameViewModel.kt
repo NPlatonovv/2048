@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import com.example.game2048.core.Direction
 import com.example.game2048.core.GameEngine
 import com.example.game2048.core.GameState
-import com.example.game2048.domain.board.StandardBoard
+import com.example.game2048.core.GameStatus
+import com.example.game2048.domain.board.BoardRecordKey
+import com.example.game2048.domain.board.PlayableBoard
 import com.example.game2048.ui.game.animation.MoveAnimation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +16,8 @@ class GameViewModel(
     private val engine: GameEngine = GameEngine()
 ) : ViewModel() {
 
-    private val bestScores = mutableMapOf<String, Long>()
+    private val bestScores =
+        mutableMapOf<BoardRecordKey, Long>()
 
     private val _uiState = MutableStateFlow(
         GameUiState()
@@ -23,10 +26,10 @@ class GameViewModel(
     val uiState: StateFlow<GameUiState> =
         _uiState.asStateFlow()
 
-    fun startNewGame(board: StandardBoard) {
+    fun startNewGame(board: PlayableBoard) {
         engine.startNewGame(board.definition)
 
-        publishState(board)
+        publishState(board = board)
     }
 
     fun restartGame() {
@@ -36,47 +39,38 @@ class GameViewModel(
     }
 
     fun move(direction: Direction) {
-        if (!_uiState.value.canMove) {
+        val state = _uiState.value
+
+        if (!state.canMove) {
             return
         }
 
-        val gridType = engine.getState().board.gridType
+        val board = state.board ?: return
 
-        if (!gridType.supports(direction)) {
+        if (!board.gridType.supports(direction)) {
             return
         }
 
         try {
             if (engine.move(direction)) {
-
-                val animation = engine.lastMoveResult?.let {
-                    MoveAnimation(
-                        result = it,
-                        state = engine.getState()
-                    )
-                }
+                val animation =
+                    engine.lastMoveResult?.let {
+                        MoveAnimation(
+                            result = it,
+                            state = engine.getState()
+                        )
+                    }
 
                 publishState(
                     animation = animation
                 )
             }
         } catch (_: ArithmeticException) {
-            _uiState.value = _uiState.value.copy(
-                errorMessage = "Game value limit reached."
+            _uiState.value = state.copy(
+                errorMessage =
+                    "Game value limit reached."
             )
         }
-    }
-
-    fun completeAnimation(animation: MoveAnimation) {
-        val state = _uiState.value
-
-        if (state.animation !== animation) {
-            return
-        }
-
-        _uiState.value = state.copy(
-            animation = null
-        )
     }
 
     fun undo() {
@@ -102,33 +96,55 @@ class GameViewModel(
     }
 
     fun resumeGame() {
-        if (!_uiState.value.isPaused) {
+        val state = _uiState.value
+
+        if (!state.isPaused) {
             return
         }
 
-        _uiState.value = _uiState.value.copy(
+        _uiState.value = state.copy(
             isPaused = false
         )
     }
 
     fun keepPlaying() {
-        if (_uiState.value.isAnimating) {
+        if (
+            !engine.hasGame() ||
+            _uiState.value.isAnimating
+        ) {
             return
         }
 
-        if (engine.hasGame() && engine.keepPlaying()) {
+        if (engine.keepPlaying()) {
             publishState()
         }
     }
 
     fun finishGame() {
-        if (_uiState.value.isAnimating) {
+        if (
+            !engine.hasGame() ||
+            _uiState.value.isAnimating
+        ) {
             return
         }
 
-        if (engine.hasGame() && engine.finishGame()) {
+        if (engine.finishGame()) {
             publishState()
         }
+    }
+
+    fun completeAnimation(
+        animation: MoveAnimation
+    ) {
+        val state = _uiState.value
+
+        if (state.animation !== animation) {
+            return
+        }
+
+        _uiState.value = state.copy(
+            animation = null
+        )
     }
 
     fun dismissError() {
@@ -138,48 +154,52 @@ class GameViewModel(
     }
 
     fun restoreGame(
-        board: StandardBoard,
+        board: PlayableBoard,
         state: GameState,
         previousState: GameState? = null
     ) {
         require(
-            board.definition.gridType ==
-                    state.board.gridType &&
-                    board.definition.cells ==
-                    state.board.cells
+            board.gridType == state.board.gridType &&
+                    board.definition.cells == state.board.cells
         ) {
-            "Board metadata does not match game state"
+            "Game state does not match the board definition"
         }
 
-        engine.restoreGame(state, previousState)
+        engine.restoreGame(
+            state,
+            previousState
+        )
 
-        publishState(board)
+        publishState(board = board)
     }
 
     private fun publishState(
-        board: StandardBoard? = _uiState.value.board,
+        board: PlayableBoard? = _uiState.value.board,
         animation: MoveAnimation? = null
     ) {
-        val state = engine.getState()
+        val gameState = engine.getState()
 
         val bestScore = if (board != null) {
-            val previousBest = bestScores[board.id] ?: 0L
+            val key = BoardRecordKey.from(board)
 
-            val newBest = maxOf(
+            val previousBest =
+                bestScores[key] ?: 0L
+
+            val updatedBest = maxOf(
                 previousBest,
-                state.score
+                gameState.score
             )
 
-            bestScores[board.id] = newBest
+            bestScores[key] = updatedBest
 
-            newBest
+            updatedBest
         } else {
-            state.score
+            0L
         }
 
         _uiState.value = GameUiState(
             board = board,
-            gameState = state,
+            gameState = gameState,
             canUndo = engine.canUndo(),
             bestScore = bestScore,
             animation = animation

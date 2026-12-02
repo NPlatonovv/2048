@@ -2,13 +2,13 @@ package com.example.game2048.domain.board
 
 import com.example.game2048.core.BoardDefinition
 import com.example.game2048.core.BoardFactory
-import com.example.game2048.core.GridType
 
 enum class StandardBoard(
-    val id: String,
-    val title: String,
-    val definition: BoardDefinition
-) {
+    override val id: String,
+    override val title: String,
+    override val definition: BoardDefinition
+) : PlayableBoard {
+
     SQUARE_3(
         "square-3",
         "3 × 3",
@@ -35,31 +35,28 @@ enum class StandardBoard(
 
     HEX_7(
         "hex-7",
-        "Hex 7",
+        "7 cells",
         BoardFactory.hexagonal(1)
     ),
 
     HEX_19(
         "hex-19",
-        "Hex 19",
+        "19 cells",
         BoardFactory.hexagonal(2)
     ),
 
     HEX_37(
         "hex-37",
-        "Hex 37",
+        "37 cells",
         BoardFactory.hexagonal(3)
     );
 
-    val gridType: GridType
-        get() = definition.gridType
-
-    val cellCount: Int
-        get() = definition.cellCount
-
     companion object {
+
         fun findById(id: String): StandardBoard? {
-            return entries.find { it.id == id }
+            return entries.firstOrNull {
+                it.id == id
+            }
         }
     }
 }

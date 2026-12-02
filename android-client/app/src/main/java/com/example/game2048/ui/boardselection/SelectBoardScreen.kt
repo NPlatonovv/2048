@@ -5,16 +5,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,177 +28,300 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.game2048.core.GridType
+import com.example.game2048.domain.board.BoardStatus
+import com.example.game2048.domain.board.CustomBoard
+import com.example.game2048.domain.board.PlayableBoard
 import com.example.game2048.domain.board.StandardBoard
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.game2048.ui.theme.Game2048Theme
+import com.example.game2048.ui.components.BoardPreview
 
 @Composable
 fun SelectBoardScreen(
     onBack: () -> Unit,
-    onPlay: ((StandardBoard) -> Unit)?,
-    modifier: Modifier = Modifier
+    onPlay: ((PlayableBoard) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    customBoards: List<CustomBoard> = emptyList()
 ) {
-    var category by rememberSaveable {
-        mutableStateOf(BoardCategory.SQUARE)
+    var selectedTab by rememberSaveable {
+        mutableStateOf(0)
     }
 
-    var selectedBoardId by rememberSaveable {
-        mutableStateOf<String?>(StandardBoard.SQUARE_4.id)
+    var selectedSquareId by rememberSaveable {
+        mutableStateOf(StandardBoard.SQUARE_4.id)
     }
 
-    val boards = when (category) {
-        BoardCategory.SQUARE -> {
-            StandardBoard.entries.filter {
+    var selectedHexagonalId by rememberSaveable {
+        mutableStateOf(StandardBoard.HEX_19.id)
+    }
+
+    var selectedCustomId by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
+
+    val boards: List<PlayableBoard> =
+        when (selectedTab) {
+            0 -> StandardBoard.entries.filter {
                 it.gridType == GridType.SQUARE
             }
-        }
 
-        BoardCategory.HEX -> {
-            StandardBoard.entries.filter {
+            1 -> StandardBoard.entries.filter {
                 it.gridType == GridType.HEXAGONAL
             }
+
+            else -> customBoards
         }
 
-        BoardCategory.CUSTOM -> {
-            emptyList()
-        }
+    val selectedId = when (selectedTab) {
+        0 -> selectedSquareId
+        1 -> selectedHexagonalId
+        else -> selectedCustomId
     }
 
-    val selectedBoard = boards.find {
-        it.id == selectedBoardId
-    }
+    val selectedBoard = boards.firstOrNull {
+        it.id == selectedId
+    } ?: boards.firstOrNull()
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .fillMaxSize()
         ) {
-            TextButton(
-                onClick = onBack
-            ) {
-                Text("Back")
-            }
-
-            Text(
-                text = "Select Board",
-                style = MaterialTheme.typography.headlineMedium
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            BoardCategory.entries.forEach { item ->
-                FilterChip(
-                    selected = category == item,
-                    onClick = {
-                        if (category != item) {
-                            category = item
-                            selectedBoardId = null
-                        }
-                    },
-                    label = {
-                        Text(item.title)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        if (boards.isEmpty()) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = 16.dp,
+                        vertical = 8.dp
+                    ),
+                horizontalArrangement =
+                    Arrangement.spacedBy(12.dp),
+                verticalAlignment =
+                    Alignment.CenterVertically
             ) {
+                TextButton(onClick = onBack) {
+                    Text("Back")
+                }
+
                 Text(
-                    text = "No custom boards yet",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    text = "Select Board",
+                    style =
+                        MaterialTheme.typography.headlineMedium
                 )
             }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(
-                    minSize = 140.dp
-                ),
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(
-                    vertical = 4.dp
-                ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+
+            PrimaryTabRow(
+                selectedTabIndex = selectedTab
             ) {
-                items(
-                    items = boards,
-                    key = { it.id }
-                ) { board ->
-                    BoardCard(
-                        board = board,
-                        selected = selectedBoardId == board.id,
-                        onClick = {
-                            selectedBoardId = board.id
-                        }
-                    )
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = {
+                        selectedTab = 0
+                    },
+                    text = {
+                        Text("Square")
+                    }
+                )
+
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = {
+                        selectedTab = 1
+                    },
+                    text = {
+                        Text("Hexagonal")
+                    }
+                )
+
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = {
+                        selectedTab = 2
+                    },
+                    text = {
+                        Text("Custom")
+                    }
+                )
+            }
+
+            if (boards.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally,
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "No custom boards yet",
+                            style =
+                                MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Text(
+                            text =
+                                "Create a custom board in My Boards.",
+                            style =
+                                MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(
+                        minSize = 140.dp
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(12.dp),
+                    verticalArrangement =
+                        Arrangement.spacedBy(12.dp)
+                ) {
+                    items(
+                        items = boards,
+                        key = { it.id }
+                    ) { board ->
+
+                        PlayableBoardCard(
+                            board = board,
+                            isSelected =
+                                board.id == selectedBoard?.id,
+                            onClick = {
+                                when (selectedTab) {
+                                    0 -> {
+                                        selectedSquareId =
+                                            board.id
+                                    }
+
+                                    1 -> {
+                                        selectedHexagonalId =
+                                            board.id
+                                    }
+
+                                    else -> {
+                                        selectedCustomId =
+                                            board.id
+                                    }
+                                }
+                            }
+                        )
+                    }
                 }
             }
-        }
 
-        Button(
-            onClick = {
-                selectedBoard?.let { board ->
-                    onPlay?.invoke(board)
-                }
+            Button(
+                onClick = {
+                    selectedBoard?.let { board ->
+                        onPlay?.invoke(board)
+                    }
+                },
+                enabled = selectedBoard != null &&
+                        onPlay != null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text("Play")
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayableBoardCard(
+    board: PlayableBoard,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedCard(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                selected = isSelected
             },
-            enabled = selectedBoard != null && onPlay != null,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = if (isSelected) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        )
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp)
-                .heightIn(min = 56.dp)
+                .padding(12.dp),
+            horizontalAlignment =
+                Alignment.CenterHorizontally,
+            verticalArrangement =
+                Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "Play",
-                style = MaterialTheme.typography.labelLarge
+            BoardPreview(
+                board = board.definition,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
             )
+
+            Text(
+                text = board.title,
+                style =
+                    MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+
+            val gridLabel = when (board.gridType) {
+                GridType.SQUARE -> "Square"
+                GridType.HEXAGONAL -> "Hexagonal"
+            }
+
+            Text(
+                text = "$gridLabel · ${board.cellCount} cells",
+                style =
+                    MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme
+                    .onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            if (board is CustomBoard) {
+                Text(
+                    text = when (board.status) {
+                        BoardStatus.DRAFT -> "Draft"
+                        BoardStatus.PUBLISHED -> "Published"
+                        BoardStatus.HIDDEN -> "Hidden"
+                    },
+                    style =
+                        MaterialTheme.typography.labelSmall,
+                    color =
+                        MaterialTheme.colorScheme.primary
+                )
+            }
         }
-    }
-}
-
-@Preview(
-    name = "Select Board - Light",
-    showBackground = true
-)
-@Composable
-private fun SelectBoardLightPreview() {
-    Game2048Theme(darkTheme = false) {
-        SelectBoardScreen(
-            onBack = {},
-            onPlay = {}
-        )
-    }
-}
-
-@Preview(
-    name = "Select Board - Dark",
-    showBackground = true
-)
-@Composable
-private fun SelectBoardDarkPreview() {
-    Game2048Theme(darkTheme = true) {
-        SelectBoardScreen(
-            onBack = {},
-            onPlay = {}
-        )
     }
 }

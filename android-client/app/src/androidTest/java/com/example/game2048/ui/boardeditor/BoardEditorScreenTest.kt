@@ -11,6 +11,7 @@ import com.example.game2048.data.board.InMemoryBoardRepository
 import com.example.game2048.domain.board.BoardStatus
 import com.example.game2048.ui.theme.Game2048Theme
 import com.example.game2048.core.GridType
+import com.example.game2048.domain.board.CustomBoard
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -617,15 +618,283 @@ class BoardEditorScreenTest {
         )
     }
 
+    @Test
+    fun shouldOpenExistingDraftInEditor() {
+        val board = createEditableDraft()
+
+        launchEditor(existingBoard = board)
+
+        composeTestRule
+            .onNodeWithText("Edit Board")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithTag("board_name")
+            .assertTextContains("Existing Board")
+
+        composeTestRule
+            .onNodeWithText("Save Changes")
+            .performScrollTo()
+            .assertIsNotEnabled()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertTrue(state.isEditing)
+            assertEquals(board.id, state.originalBoard?.id)
+            assertEquals(board.definition.cells, state.selectedCells)
+        }
+    }
+
+    @Test
+    fun shouldOpenExistingHexagonalDraft() {
+        val board = createEditableDraft(
+            gridType = GridType.HEXAGONAL
+        )
+
+        launchEditor(existingBoard = board)
+
+        composeTestRule
+            .onNodeWithTag("hexagonal_editor_grid")
+            .assertExists()
+
+        composeTestRule
+            .onNodeWithTag("square_editor_grid")
+            .assertDoesNotExist()
+
+        composeTestRule.runOnIdle {
+            assertEquals(
+                GridType.HEXAGONAL,
+                editorViewModel.uiState.value.gridType
+            )
+
+            assertEquals(
+                19,
+                editorViewModel.uiState.value.cellCount
+            )
+        }
+    }
+
+    @Test
+    fun shouldUpdateExistingDraftWithoutChangingId() {
+        val original = createEditableDraft()
+
+        launchEditor(existingBoard = original)
+
+        composeTestRule
+            .onNodeWithTag("board_name")
+            .performTextReplacement("Updated Board")
+
+        composeTestRule
+            .onNodeWithText("Save Changes")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            editorViewModel.uiState.value.isSaved
+        }
+
+        val boards = runBlocking {
+            repository.boards.first()
+        }
+
+        assertEquals(1, boards.size)
+        assertEquals(original.id, boards.first().id)
+        assertEquals("Updated Board", boards.first().title)
+
+        assertEquals(
+            original.definition.cells,
+            boards.first().definition.cells
+        )
+    }
+
+    @Test
+    fun shouldSaveChangedDraftGridType() {
+        val original = createEditableDraft()
+
+        launchEditor(existingBoard = original)
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithText("Save Changes")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            editorViewModel.uiState.value.isSaved
+        }
+
+        val boards = runBlocking {
+            repository.boards.first()
+        }
+
+        assertEquals(1, boards.size)
+        assertEquals(original.id, boards.first().id)
+
+        assertEquals(
+            GridType.HEXAGONAL,
+            boards.first().gridType
+        )
+
+        assertEquals(19, boards.first().cellCount)
+    }
+
+    @Test
+    fun shouldResetEditedDraftToOriginalShape() {
+        val original = CustomBoard.createDraft(
+            name = "Custom Shape",
+            gridType = GridType.SQUARE,
+            cells = EditorGrid.initialCells(GridType.SQUARE) -
+                    CellPosition(3, 3)
+        )
+
+        launchEditor(existingBoard = original)
+
+        composeTestRule
+            .onNodeWithText("Clear")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Reset")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertEquals(15, state.cellCount)
+
+            assertEquals(
+                original.definition.cells,
+                state.selectedCells
+            )
+
+            assertFalse(state.hasUnsavedChanges)
+        }
+
+        composeTestRule
+            .onNodeWithText("Save Changes")
+            .performScrollTo()
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun shouldDiscardEditedDraftWithoutUpdatingRepository() {
+        val original = createEditableDraft()
+
+        var backInvoked = false
+
+        launchEditor(
+            existingBoard = original,
+            onBack = {
+                backInvoked = true
+            }
+        )
+
+        composeTestRule
+            .onNodeWithTag("board_name")
+            .performTextReplacement("Unsaved Name")
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Discard changes?")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Discard")
+            .performClick()
+
+        composeTestRule.runOnIdle {
+            assertTrue(backInvoked)
+        }
+
+        val savedBoard = runBlocking {
+            repository.findById(original.id)
+        }
+
+        assertSame(original, savedBoard)
+        assertEquals("Existing Board", savedBoard?.title)
+    }
+
+    @Test
+    fun shouldCloseUnchangedDraftWithoutConfirmation() {
+        var backInvoked = false
+
+        launchEditor(
+            existingBoard = createEditableDraft(),
+            onBack = {
+                backInvoked = true
+            }
+        )
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .performClick()
+
+        composeTestRule.runOnIdle {
+            assertTrue(backInvoked)
+        }
+
+        composeTestRule
+            .onNodeWithText("Discard changes?")
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun shouldDisplayErrorWhenDraftDoesNotExist() {
+        launchEditor(
+            draftId = "unknown-board-id"
+        )
+
+        composeTestRule
+            .onNodeWithText("Board not found.")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Save Draft")
+            .assertDoesNotExist()
+
+        composeTestRule
+            .onNodeWithText("Save Changes")
+            .assertDoesNotExist()
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .assertIsDisplayed()
+    }
+
     private fun launchEditor(
-        onBack: () -> Unit = {}
+        onBack: () -> Unit = {},
+        existingBoard: CustomBoard? = null,
+        draftId: String? = existingBoard?.id
     ) {
         repository = InMemoryBoardRepository()
+
+        if (existingBoard != null) {
+            runBlocking {
+                repository.saveDraft(existingBoard)
+            }
+        }
 
         composeTestRule.setContent {
             val vm: BoardEditorViewModel =
                 viewModel {
-                    BoardEditorViewModel(repository)
+                    BoardEditorViewModel(
+                        repository = repository,
+                        draftId = draftId
+                    )
                 }
 
             editorViewModel = vm
@@ -648,6 +917,12 @@ class BoardEditorScreenTest {
         }
 
         composeTestRule.waitForIdle()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            !editorViewModel.uiState.value.isLoading
+        }
     }
 
     private fun selectHexagonalGrid() {
@@ -662,5 +937,15 @@ class BoardEditorScreenTest {
         composeTestRule
             .onNodeWithTag("board_name")
             .performTextInput(name)
+    }
+
+    private fun createEditableDraft(
+        gridType: GridType = GridType.SQUARE
+    ): CustomBoard {
+        return CustomBoard.createDraft(
+            name = "Existing Board",
+            gridType = gridType,
+            cells = EditorGrid.initialCells(gridType)
+        )
     }
 }

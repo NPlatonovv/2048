@@ -6,17 +6,11 @@ import com.example.game2048.core.GridType
 import java.util.UUID
 
 class CustomBoard private constructor(
-    val id: String,
-    val title: String,
-    val definition: BoardDefinition,
+    override val id: String,
+    override val title: String,
+    override val definition: BoardDefinition,
     val status: BoardStatus
-) {
-
-    val gridType: GridType
-        get() = definition.gridType
-
-    val cellCount: Int
-        get() = definition.cellCount
+) : PlayableBoard {
 
     val isEditable: Boolean
         get() = status == BoardStatus.DRAFT

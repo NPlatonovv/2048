@@ -1,5 +1,8 @@
 package com.example.game2048.navigation
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,9 +12,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.example.game2048.domain.board.PlayableBoard
 import com.example.game2048.domain.board.StandardBoard
 import com.example.game2048.ui.boardeditor.BoardEditorScreen
 import com.example.game2048.ui.boardeditor.BoardEditorViewModel
@@ -19,6 +25,7 @@ import com.example.game2048.ui.boardselection.SelectBoardScreen
 import com.example.game2048.ui.boards.BoardsScreen
 import com.example.game2048.ui.boards.BoardsTab
 import com.example.game2048.ui.boards.BoardsViewModel
+import com.example.game2048.ui.boards.components.DeleteBoardDialog
 import com.example.game2048.ui.game.GameScreen
 import com.example.game2048.ui.game.GameViewModel
 import com.example.game2048.ui.game.dialogs.ReplaceGameConfirmationDialog
@@ -35,7 +42,10 @@ fun AppNavigation(
     val uiState by gameViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    val startGame: (StandardBoard) -> Unit = { board ->
+    val boardsUiState by boardsViewModel.uiState
+        .collectAsStateWithLifecycle()
+
+    val startGame: (PlayableBoard) -> Unit = { board ->
         gameViewModel.startNewGame(board)
 
         navController.navigate(
@@ -94,6 +104,7 @@ fun AppNavigation(
                 onBack = {
                     navController.popBackStack()
                 },
+                customBoards = boardsUiState.myBoards,
                 onPlay = { board ->
                     if (gameViewModel.uiState.value.canContinue) {
                         pendingBoardId = board.id
@@ -103,9 +114,13 @@ fun AppNavigation(
                 }
             )
 
-            val pendingBoard = pendingBoardId?.let {
-                StandardBoard.findById(it)
-            }
+            val pendingBoard: PlayableBoard? =
+                pendingBoardId?.let { id ->
+                    StandardBoard.findById(id)
+                        ?: boardsUiState.myBoards.firstOrNull {
+                            it.id == id
+                        }
+                }
 
             if (pendingBoard != null) {
                 ReplaceGameConfirmationDialog(
@@ -154,7 +169,11 @@ fun AppNavigation(
         }
 
         composable(Screen.BOARDS.route) {
-            val boardsUiState by boardsViewModel.uiState
+            var pendingPlayBoardId by rememberSaveable {
+                mutableStateOf<String?>(null)
+            }
+
+            val deletionState by boardsViewModel.deletionState
                 .collectAsStateWithLifecycle()
 
             BoardsScreen(
@@ -169,8 +188,84 @@ fun AppNavigation(
                     ) {
                         launchSingleTop = true
                     }
-                }
+                },
+                onPlay = { board ->
+                    if (gameViewModel.uiState.value.canContinue) {
+                        pendingPlayBoardId = board.id
+                    } else {
+                        startGame(board)
+                    }
+                },
+                onEdit = { board ->
+                    if (board.isEditable) {
+                        navController.navigate(
+                            "edit_board/${board.id}"
+                        ) {
+                            launchSingleTop = true
+                        }
+                    }
+                },
+                onDelete = boardsViewModel::requestDelete
             )
+
+            val pendingPlayBoard =
+                pendingPlayBoardId?.let { id ->
+                    boardsUiState.myBoards.firstOrNull {
+                        it.id == id
+                    } ?: boardsUiState.browseBoards.firstOrNull {
+                        it.id == id
+                    }
+                }
+
+            if (pendingPlayBoard != null) {
+                ReplaceGameConfirmationDialog(
+                    onConfirm = {
+                        pendingPlayBoardId = null
+                        startGame(pendingPlayBoard)
+                    },
+                    onCancel = {
+                        pendingPlayBoardId = null
+                    }
+                )
+            }
+
+            val pendingBoard =
+                deletionState.pendingBoard
+
+            if (pendingBoard != null) {
+                DeleteBoardDialog(
+                    boardName = pendingBoard.title,
+                    isDeleting = deletionState.isDeleting,
+                    onConfirm =
+                        boardsViewModel::confirmDelete,
+                    onCancel =
+                        boardsViewModel::cancelDelete
+                )
+            }
+
+            val errorMessage =
+                deletionState.errorMessage
+
+            if (errorMessage != null) {
+                AlertDialog(
+                    onDismissRequest =
+                        boardsViewModel::dismissDeletionError,
+                    title = {
+                        Text("Unable to delete board")
+                    },
+                    text = {
+                        Text(errorMessage)
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick =
+                                boardsViewModel::dismissDeletionError
+                        ) {
+                            Text("OK")
+                        }
+                    }
+                )
+            }
         }
 
         composable(Screen.BOARD_EDITOR.route) { entry ->
@@ -185,39 +280,93 @@ fun AppNavigation(
                     )
                 }
 
-            val editorUiState by editorViewModel.uiState
-                .collectAsStateWithLifecycle()
-
-            LaunchedEffect(editorUiState.isSaved) {
-                if (editorUiState.isSaved) {
+            BoardEditorDestination(
+                editorViewModel = editorViewModel,
+                onSaved = {
                     boardsViewModel.selectTab(
                         BoardsTab.MY_BOARDS
                     )
 
                     navController.popBackStack()
+                },
+                onBack = {
+                    navController.popBackStack()
                 }
-            }
+            )
+        }
 
-            BoardEditorScreen(
-                uiState = editorUiState,
-                onNameChanged =
-                    editorViewModel::updateName,
-                onCellClick =
-                    editorViewModel::toggleCell,
-                onClear =
-                    editorViewModel::clearBoard,
-                onReset =
-                    editorViewModel::resetBoard,
-                onSave =
-                    editorViewModel::saveDraft,
-                onDismissError =
-                    editorViewModel::dismissError,
-                onGridTypeChanged =
-                    editorViewModel::selectGridType,
+        composable(
+            route = Screen.EDIT_BOARD.route,
+            arguments = listOf(
+                navArgument("boardId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { entry ->
+
+            val boardId = requireNotNull(
+                entry.arguments?.getString("boardId")
+            )
+
+            val editorViewModel: BoardEditorViewModel =
+                viewModel(
+                    viewModelStoreOwner = entry
+                ) {
+                    BoardEditorViewModel(
+                        repository =
+                            boardsViewModel.repository,
+                        draftId = boardId
+                    )
+                }
+
+            BoardEditorDestination(
+                editorViewModel = editorViewModel,
+                onSaved = {
+                    boardsViewModel.selectTab(
+                        BoardsTab.MY_BOARDS
+                    )
+
+                    navController.popBackStack()
+                },
                 onBack = {
                     navController.popBackStack()
                 }
             )
         }
     }
+}
+
+@Composable
+private fun BoardEditorDestination(
+    editorViewModel: BoardEditorViewModel,
+    onSaved: () -> Unit,
+    onBack: () -> Unit
+) {
+    val editorUiState by editorViewModel.uiState
+        .collectAsStateWithLifecycle()
+
+    LaunchedEffect(editorUiState.isSaved) {
+        if (editorUiState.isSaved) {
+            onSaved()
+        }
+    }
+
+    BoardEditorScreen(
+        uiState = editorUiState,
+        onNameChanged =
+            editorViewModel::updateName,
+        onCellClick =
+            editorViewModel::toggleCell,
+        onClear =
+            editorViewModel::clearBoard,
+        onReset =
+            editorViewModel::resetBoard,
+        onSave =
+            editorViewModel::saveDraft,
+        onDismissError =
+            editorViewModel::dismissError,
+        onGridTypeChanged =
+            editorViewModel::selectGridType,
+        onBack = onBack
+    )
 }

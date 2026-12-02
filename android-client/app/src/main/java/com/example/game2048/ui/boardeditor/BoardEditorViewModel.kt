@@ -14,19 +14,91 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class BoardEditorViewModel(
-    private val repository: BoardRepository
+    private val repository: BoardRepository,
+    draftId: String? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        BoardEditorUiState()
+        BoardEditorUiState(
+            isLoading = draftId != null
+        )
     )
 
     val uiState: StateFlow<BoardEditorUiState> =
         _uiState.asStateFlow()
 
+    init {
+        if (draftId != null) {
+            loadDraft(draftId)
+        }
+    }
+
+    private fun loadDraft(id: String) {
+        viewModelScope.launch {
+            try {
+                val board = repository.findById(id)
+
+                if (board == null) {
+                    setLoadError("Board not found.")
+                    return@launch
+                }
+
+                if (!board.isEditable) {
+                    setLoadError(
+                        "This board cannot be edited."
+                    )
+                    return@launch
+                }
+
+                val workspace =
+                    EditorGrid.availableCells(
+                        board.gridType
+                    )
+
+                if (!workspace.containsAll(
+                        board.definition.cells
+                    )
+                ) {
+                    setLoadError(
+                        "Board does not fit the editor workspace."
+                    )
+                    return@launch
+                }
+
+                _uiState.value =
+                    BoardEditorUiState.fromDraft(board)
+
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                setLoadError(
+                    "Unable to load board."
+                )
+            }
+        }
+    }
+
+    private fun setLoadError(message: String) {
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                loadError = message
+            )
+        }
+    }
+
+    private fun canModify(
+        state: BoardEditorUiState
+    ): Boolean {
+        return !state.isLoading &&
+                state.loadError == null &&
+                !state.isSaving &&
+                !state.isSaved
+    }
+
     fun updateName(name: String) {
         _uiState.update { state ->
-            if (state.isSaving || state.isSaved) {
+            if (!canModify(state)) {
                 state
             } else {
                 state.copy(
@@ -41,8 +113,7 @@ class BoardEditorViewModel(
         _uiState.update { state ->
 
             if (
-                state.isSaving ||
-                state.isSaved ||
+                !canModify(state) ||
                 state.gridType == gridType
             ) {
                 return@update state
@@ -61,8 +132,7 @@ class BoardEditorViewModel(
         _uiState.update { state ->
 
             if (
-                state.isSaving ||
-                state.isSaved ||
+                !canModify(state) ||
                 position !in state.availableCells
             ) {
                 return@update state
@@ -85,7 +155,7 @@ class BoardEditorViewModel(
 
     fun clearBoard() {
         _uiState.update { state ->
-            if (state.isSaving || state.isSaved) {
+            if (!canModify(state)) {
                 state
             } else {
                 state.copy(
@@ -98,14 +168,13 @@ class BoardEditorViewModel(
 
     fun resetBoard() {
         _uiState.update { state ->
-            if (state.isSaving || state.isSaved) {
+            if (!canModify(state)) {
                 state
             } else {
                 state.copy(
-                    selectedCells =
-                        EditorGrid.initialCells(
-                            state.gridType
-                        ),
+                    selectedCells = state.initialCellsFor(
+                        state.gridType
+                    ),
                     errorMessage = null
                 )
             }
@@ -126,11 +195,29 @@ class BoardEditorViewModel(
 
         viewModelScope.launch {
             try {
-                val board = CustomBoard.createDraft(
-                    name = state.name,
-                    gridType = state.gridType,
-                    cells = state.selectedCells
-                )
+                val original = state.originalBoard
+
+                val board = if (original == null) {
+                    CustomBoard.createDraft(
+                        name = state.name,
+                        gridType = state.gridType,
+                        cells = state.selectedCells
+                    )
+                } else {
+                    val current = repository.findById(
+                        original.id
+                    )
+
+                    check(current != null && current.isEditable) {
+                        "Draft is no longer available"
+                    }
+
+                    current.edit(
+                        name = state.name,
+                        gridType = state.gridType,
+                        cells = state.selectedCells
+                    )
+                }
 
                 repository.saveDraft(board)
 
