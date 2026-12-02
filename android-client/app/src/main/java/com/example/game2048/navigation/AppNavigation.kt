@@ -212,6 +212,8 @@ fun AppNavigation(
                     editorViewModel::saveDraft,
                 onDismissError =
                     editorViewModel::dismissError,
+                onGridTypeChanged =
+                    editorViewModel::selectGridType,
                 onBack = {
                     navController.popBackStack()
                 }

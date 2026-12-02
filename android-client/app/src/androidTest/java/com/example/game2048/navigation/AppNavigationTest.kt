@@ -347,6 +347,55 @@ class AppNavigationTest {
             .assertIsNotEnabled()
     }
 
+    @Test
+    fun shouldDisplaySavedHexagonalDraftInMyBoards() {
+        composeTestRule
+            .onNodeWithText("Boards")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Create Board")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("board_name")
+            .performTextInput("Honeycomb")
+
+        composeTestRule
+            .onNodeWithText("Hexagonal")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Save Draft")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            composeTestRule
+                .onAllNodesWithText(
+                    "Hexagonal · 19 cells"
+                )
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        composeTestRule
+            .onNodeWithText("Honeycomb")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Hexagonal · 19 cells")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Draft")
+            .assertIsDisplayed()
+    }
+
     private fun openBoardSelection() {
         composeTestRule
             .onNodeWithText("New Game")

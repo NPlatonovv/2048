@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +35,7 @@ import com.example.game2048.core.CellPosition
 import com.example.game2048.core.GridType
 import com.example.game2048.domain.board.BoardValidationError
 import com.example.game2048.domain.board.CustomBoardValidator
+import com.example.game2048.ui.boardeditor.components.HexagonalEditorGrid
 import com.example.game2048.ui.boardeditor.components.SquareEditorGrid
 import com.example.game2048.ui.components.BoardPreview
 
@@ -47,6 +49,7 @@ fun BoardEditorScreen(
     onSave: () -> Unit,
     onBack: () -> Unit,
     onDismissError: () -> Unit,
+    onGridTypeChanged: (GridType) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showExitConfirmation by rememberSaveable {
@@ -142,20 +145,48 @@ fun BoardEditorScreen(
                 horizontalArrangement =
                     Arrangement.spacedBy(8.dp)
             ) {
-                Button(
-                    onClick = {},
-                    enabled = enabled,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Square")
+                if (uiState.gridType == GridType.SQUARE) {
+                    Button(
+                        onClick = {
+                            onGridTypeChanged(GridType.SQUARE)
+                        },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Square")
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = {
+                            onGridTypeChanged(GridType.SQUARE)
+                        },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Square")
+                    }
                 }
 
-                OutlinedButton(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Hexagonal")
+                if (uiState.gridType == GridType.HEXAGONAL) {
+                    Button(
+                        onClick = {
+                            onGridTypeChanged(GridType.HEXAGONAL)
+                        },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Hexagonal")
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = {
+                            onGridTypeChanged(GridType.HEXAGONAL)
+                        },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Hexagonal")
+                    }
                 }
             }
 
@@ -191,8 +222,7 @@ fun BoardEditorScreen(
             when (uiState.gridType) {
                 GridType.SQUARE -> {
                     SquareEditorGrid(
-                        selectedCells =
-                            uiState.selectedCells,
+                        selectedCells = uiState.selectedCells,
                         onCellClick = onCellClick,
                         enabled = enabled,
                         modifier = Modifier.fillMaxWidth()
@@ -200,10 +230,11 @@ fun BoardEditorScreen(
                 }
 
                 GridType.HEXAGONAL -> {
-                    Text(
-                        text = "Hexagonal editor is not available yet.",
-                        style =
-                            MaterialTheme.typography.bodyMedium
+                    HexagonalEditorGrid(
+                        selectedCells = uiState.selectedCells,
+                        onCellClick = onCellClick,
+                        enabled = enabled,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -397,7 +428,7 @@ private fun BoardPreviewDialog(
     cells: Set<CellPosition>,
     onDismiss: () -> Unit
 ) {
-    val definition = androidx.compose.runtime.remember(
+    val definition = remember(
         gridType,
         cells
     ) {
@@ -422,8 +453,7 @@ private fun BoardPreviewDialog(
             ) {
                 BoardPreview(
                     board = definition,
-                    modifier = Modifier
-                        .fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 Text(

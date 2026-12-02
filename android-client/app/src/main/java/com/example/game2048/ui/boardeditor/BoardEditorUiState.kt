@@ -9,10 +9,14 @@ data class BoardEditorUiState(
     val name: String = "",
     val gridType: GridType = GridType.SQUARE,
     val selectedCells: Set<CellPosition> =
-        EditorGrid.initialCells(GridType.SQUARE),
+        EditorGrid.initialCells(gridType),
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val inactiveCells: Set<CellPosition> =
+        EditorGrid.initialCells(
+            EditorGrid.otherGridType(gridType)
+        )
 ) {
     val availableCells: Set<CellPosition>
         get() = EditorGrid.availableCells(gridType)
@@ -49,6 +53,10 @@ data class BoardEditorUiState(
                 name.isNotEmpty() ||
                         gridType != GridType.SQUARE ||
                         selectedCells !=
-                        EditorGrid.initialCells(GridType.SQUARE)
+                        EditorGrid.initialCells(gridType) ||
+                        inactiveCells !=
+                        EditorGrid.initialCells(
+                            EditorGrid.otherGridType(gridType)
+                        )
                 )
 }

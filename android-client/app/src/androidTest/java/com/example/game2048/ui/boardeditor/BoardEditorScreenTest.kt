@@ -10,6 +10,7 @@ import com.example.game2048.core.CellPosition
 import com.example.game2048.data.board.InMemoryBoardRepository
 import com.example.game2048.domain.board.BoardStatus
 import com.example.game2048.ui.theme.Game2048Theme
+import com.example.game2048.core.GridType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -341,6 +342,281 @@ class BoardEditorScreenTest {
         assertTrue(boards.isEmpty())
     }
 
+    @Test
+    fun shouldSwitchToHexagonalGrid() {
+        launchEditor()
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithTag("hexagonal_editor_grid")
+            .assertExists()
+
+        composeTestRule
+            .onNodeWithTag("square_editor_grid")
+            .assertDoesNotExist()
+
+        composeTestRule
+            .onNodeWithText("19 / 61")
+            .assertExists()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertEquals(
+                GridType.HEXAGONAL,
+                state.gridType
+            )
+
+            assertEquals(19, state.cellCount)
+            assertTrue(state.isShapeValid)
+        }
+    }
+
+    @Test
+    fun shouldRemoveHexagonalCellUsingTouch() {
+        launchEditor()
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithTag("editor_cell_0_0")
+            .performScrollTo()
+            .assertIsSelected()
+            .performTouchInput {
+                click(center)
+            }
+            .assertIsNotSelected()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertEquals(18, state.cellCount)
+
+            assertFalse(
+                CellPosition(0, 0) in state.selectedCells
+            )
+
+            assertTrue(state.isShapeValid)
+        }
+    }
+
+    @Test
+    fun shouldAddHexagonalCellUsingTouch() {
+        launchEditor()
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithTag("editor_cell_3_0")
+            .performScrollTo()
+            .assertIsNotSelected()
+            .performTouchInput {
+                click(center)
+            }
+            .assertIsSelected()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertEquals(20, state.cellCount)
+
+            assertTrue(
+                CellPosition(3, 0) in state.selectedCells
+            )
+
+            assertTrue(state.isShapeValid)
+        }
+    }
+
+    @Test
+    fun shouldPreserveBothShapesWhenSwitchingGridType() {
+        launchEditor()
+
+        enterName("My Board")
+
+        composeTestRule
+            .onNodeWithTag("editor_cell_2_2")
+            .performScrollTo()
+            .performClick()
+            .assertIsNotSelected()
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithTag("editor_cell_0_0")
+            .performScrollTo()
+            .performClick()
+            .assertIsNotSelected()
+
+        composeTestRule
+            .onNodeWithText("Square")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("editor_cell_2_2")
+            .performScrollTo()
+            .assertIsNotSelected()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertEquals(15, state.cellCount)
+            assertEquals("My Board", state.name)
+        }
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithTag("editor_cell_0_0")
+            .performScrollTo()
+            .assertIsNotSelected()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertEquals(18, state.cellCount)
+            assertEquals("My Board", state.name)
+        }
+    }
+
+    @Test
+    fun shouldClearAndResetHexagonalShape() {
+        launchEditor()
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithText("Clear")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertEquals(0, state.cellCount)
+            assertFalse(state.isShapeValid)
+        }
+
+        composeTestRule
+            .onNodeWithText("Reset")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule.runOnIdle {
+            val state = editorViewModel.uiState.value
+
+            assertEquals(19, state.cellCount)
+            assertTrue(state.isShapeValid)
+
+            assertEquals(
+                EditorGrid.initialCells(
+                    GridType.HEXAGONAL
+                ),
+                state.selectedCells
+            )
+        }
+    }
+
+    @Test
+    fun shouldRejectDisconnectedHexagonalShape() {
+        launchEditor()
+
+        enterName("Disconnected Board")
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithTag("editor_cell_4_0")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("All cells must be connected.")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Save Draft")
+            .performScrollTo()
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun shouldDisplayHexagonalBoardPreview() {
+        launchEditor()
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithText("Preview")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Board Preview")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("19 cells")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Close")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Board Preview")
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun shouldSaveOnlyActiveHexagonalShape() {
+        launchEditor()
+
+        enterName("Honeycomb")
+
+        selectHexagonalGrid()
+
+        composeTestRule
+            .onNodeWithTag("editor_cell_0_0")
+            .performScrollTo()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Save Draft")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 5000L
+        ) {
+            editorViewModel.uiState.value.isSaved
+        }
+
+        val boards = runBlocking {
+            repository.boards.first()
+        }
+
+        assertEquals(1, boards.size)
+
+        val board = boards.first()
+
+        assertEquals("Honeycomb", board.title)
+        assertEquals(BoardStatus.DRAFT, board.status)
+        assertEquals(GridType.HEXAGONAL, board.gridType)
+        assertEquals(18, board.cellCount)
+
+        assertFalse(
+            board.definition.contains(
+                CellPosition(0, 0)
+            )
+        )
+    }
+
     private fun launchEditor(
         onBack: () -> Unit = {}
     ) {
@@ -365,12 +641,21 @@ class BoardEditorScreenTest {
                     onReset = vm::resetBoard,
                     onSave = vm::saveDraft,
                     onBack = onBack,
-                    onDismissError = vm::dismissError
+                    onDismissError = vm::dismissError,
+                    onGridTypeChanged = vm::selectGridType
                 )
             }
         }
 
         composeTestRule.waitForIdle()
+    }
+
+    private fun selectHexagonalGrid() {
+        composeTestRule
+            .onNodeWithText("Hexagonal")
+            .performScrollTo()
+            .assertIsEnabled()
+            .performClick()
     }
 
     private fun enterName(name: String) {

@@ -3,6 +3,7 @@ package com.example.game2048.ui.boardeditor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.game2048.core.CellPosition
+import com.example.game2048.core.GridType
 import com.example.game2048.domain.board.BoardRepository
 import com.example.game2048.domain.board.CustomBoard
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,26 @@ class BoardEditorViewModel(
                     errorMessage = null
                 )
             }
+        }
+    }
+
+    fun selectGridType(gridType: GridType) {
+        _uiState.update { state ->
+
+            if (
+                state.isSaving ||
+                state.isSaved ||
+                state.gridType == gridType
+            ) {
+                return@update state
+            }
+
+            state.copy(
+                gridType = gridType,
+                selectedCells = state.inactiveCells,
+                inactiveCells = state.selectedCells,
+                errorMessage = null
+            )
         }
     }
 

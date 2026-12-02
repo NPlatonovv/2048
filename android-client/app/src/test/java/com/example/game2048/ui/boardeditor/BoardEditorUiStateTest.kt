@@ -192,4 +192,61 @@ class BoardEditorUiStateTest {
 
         assertFalse(restored.hasUnsavedChanges)
     }
+
+    @Test
+    fun shouldHaveValidInitialHexagonalShape() {
+        val state = BoardEditorUiState(
+            gridType = GridType.HEXAGONAL
+        )
+
+        assertEquals(61, state.availableCells.size)
+        assertEquals(19, state.cellCount)
+
+        assertTrue(state.isShapeValid)
+        assertFalse(state.canSave)
+    }
+
+    @Test
+    fun shouldAllowSavingValidHexagonalBoard() {
+        val state = BoardEditorUiState(
+            name = "Honeycomb",
+            gridType = GridType.HEXAGONAL
+        )
+
+        assertTrue(state.canSave)
+        assertTrue(state.isShapeValid)
+    }
+
+    @Test
+    fun shouldRejectDisconnectedHexagonalShape() {
+        val state = BoardEditorUiState(
+            name = "Disconnected Hexagon",
+            gridType = GridType.HEXAGONAL,
+            selectedCells =
+                EditorGrid.initialCells(
+                    GridType.HEXAGONAL
+                ) + CellPosition(4, 0)
+        )
+
+        assertFalse(state.canSave)
+        assertFalse(state.isShapeValid)
+
+        assertTrue(
+            BoardValidationError.DISCONNECTED_CELLS
+                    in state.shapeErrors
+        )
+    }
+
+    @Test
+    fun shouldDetectChangesInInactiveShape() {
+        val state = BoardEditorUiState(
+            inactiveCells =
+                EditorGrid.initialCells(
+                    GridType.HEXAGONAL
+                ) - CellPosition(0, 0)
+        )
+
+        assertTrue(state.hasUnsavedChanges)
+    }
 }
+
