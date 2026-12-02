@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.example.game2048.ui.game.animation.MoveAnimation
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun GameScreen(
@@ -212,6 +213,7 @@ fun GameScreen(
                         darkTheme = darkTheme,
                         modifier = Modifier
                             .size(boardSize)
+                            .testTag("game_board")
                             .swipeGesture(
                                 gridType = state.board.gridType,
                                 enabled = uiState.canMove,
