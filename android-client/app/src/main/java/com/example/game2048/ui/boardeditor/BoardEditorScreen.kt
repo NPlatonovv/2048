@@ -1,0 +1,444 @@
+package com.example.game2048.ui.boardeditor
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.game2048.core.BoardDefinition
+import com.example.game2048.core.CellPosition
+import com.example.game2048.core.GridType
+import com.example.game2048.domain.board.BoardValidationError
+import com.example.game2048.domain.board.CustomBoardValidator
+import com.example.game2048.ui.boardeditor.components.SquareEditorGrid
+import com.example.game2048.ui.components.BoardPreview
+
+@Composable
+fun BoardEditorScreen(
+    uiState: BoardEditorUiState,
+    onNameChanged: (String) -> Unit,
+    onCellClick: (CellPosition) -> Unit,
+    onClear: () -> Unit,
+    onReset: () -> Unit,
+    onSave: () -> Unit,
+    onBack: () -> Unit,
+    onDismissError: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showExitConfirmation by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    var showPreview by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    val validation = uiState.validation
+
+    val enabled =
+        !uiState.isSaving && !uiState.isSaved
+
+    val requestBack: () -> Unit = {
+        if (!uiState.isSaving) {
+            if (uiState.hasUnsavedChanges) {
+                showExitConfirmation = true
+            } else {
+                onBack()
+            }
+        }
+    }
+
+    BackHandler {
+        requestBack()
+    }
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .verticalScroll(
+                    rememberScrollState()
+                )
+                .padding(16.dp),
+            verticalArrangement =
+                Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment =
+                    Alignment.CenterVertically,
+                horizontalArrangement =
+                    Arrangement.spacedBy(12.dp)
+            ) {
+                TextButton(
+                    onClick = requestBack,
+                    enabled = enabled
+                ) {
+                    Text("Back")
+                }
+
+                Text(
+                    text = "Create Board",
+                    style =
+                        MaterialTheme.typography.headlineSmall
+                )
+            }
+
+            OutlinedTextField(
+                value = uiState.name,
+                onValueChange = onNameChanged,
+                enabled = enabled,
+                singleLine = true,
+                label = {
+                    Text("Board name")
+                },
+                placeholder = {
+                    Text("Enter board name")
+                },
+                isError =
+                    BoardValidationError.NAME_TOO_LONG
+                            in validation.errors,
+                supportingText = {
+                    Text(
+                        "${uiState.name.trim().length} / " +
+                                CustomBoardValidator.MAX_NAME_LENGTH
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("board_name")
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement =
+                    Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {},
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Square")
+                }
+
+                OutlinedButton(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Hexagonal")
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement =
+                    Arrangement.SpaceBetween,
+                verticalAlignment =
+                    Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Selected cells",
+                    style =
+                        MaterialTheme.typography.bodyMedium
+                )
+
+                Text(
+                    text = "${uiState.cellCount} / " +
+                            CustomBoardValidator.MAX_CELLS,
+                    style =
+                        MaterialTheme.typography.titleMedium,
+                    color = if (
+                        uiState.cellCount >
+                        CustomBoardValidator.MAX_CELLS
+                    ) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                )
+            }
+
+            when (uiState.gridType) {
+                GridType.SQUARE -> {
+                    SquareEditorGrid(
+                        selectedCells =
+                            uiState.selectedCells,
+                        onCellClick = onCellClick,
+                        enabled = enabled,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                GridType.HEXAGONAL -> {
+                    Text(
+                        text = "Hexagonal editor is not available yet.",
+                        style =
+                            MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+
+            Text(
+                text = "Tap cells to add or remove them.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme
+                    .onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            ValidationMessages(
+                uiState = uiState
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement =
+                    Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onClear,
+                    enabled = enabled &&
+                            uiState.selectedCells.isNotEmpty(),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Clear")
+                }
+
+                FilledTonalButton(
+                    onClick = onReset,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Reset")
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    showPreview = true
+                },
+                enabled = enabled &&
+                        uiState.isShapeValid,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Preview")
+            }
+
+            Button(
+                onClick = onSave,
+                enabled = uiState.canSave,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (uiState.isSaving) {
+                        "Saving..."
+                    } else {
+                        "Save Draft"
+                    }
+                )
+            }
+        }
+    }
+
+    if (showExitConfirmation) {
+        AlertDialog(
+            onDismissRequest = {
+                showExitConfirmation = false
+            },
+            title = {
+                Text("Discard changes?")
+            },
+            text = {
+                Text(
+                    "Your unsaved changes will be lost."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExitConfirmation = false
+                        onBack()
+                    }
+                ) {
+                    Text("Discard")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showExitConfirmation = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showPreview && uiState.isShapeValid) {
+        BoardPreviewDialog(
+            gridType = uiState.gridType,
+            cells = uiState.selectedCells,
+            onDismiss = {
+                showPreview = false
+            }
+        )
+    }
+
+    if (uiState.errorMessage != null) {
+        AlertDialog(
+            onDismissRequest = onDismissError,
+            title = {
+                Text("Unable to save board")
+            },
+            text = {
+                Text(uiState.errorMessage)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onDismissError
+                ) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ValidationMessages(
+    uiState: BoardEditorUiState
+) {
+    val errors = uiState.validation.errors
+
+    Column(
+        verticalArrangement =
+            Arrangement.spacedBy(4.dp)
+    ) {
+        if (uiState.isShapeValid) {
+            Text(
+                text = "Board shape is valid",
+                style =
+                    MaterialTheme.typography.bodyMedium,
+                color =
+                    MaterialTheme.colorScheme.primary
+            )
+        }
+
+        for (error in errors) {
+            Text(
+                text = validationErrorMessage(error),
+                style =
+                    MaterialTheme.typography.bodySmall,
+                color =
+                    MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+private fun validationErrorMessage(
+    error: BoardValidationError
+): String {
+    return when (error) {
+        BoardValidationError.EMPTY_NAME ->
+            "Enter a board name."
+
+        BoardValidationError.NAME_TOO_LONG ->
+            "Board name is too long."
+
+        BoardValidationError.TOO_FEW_CELLS ->
+            "At least ${CustomBoardValidator.MIN_CELLS} " +
+                    "cells required."
+
+        BoardValidationError.TOO_MANY_CELLS ->
+            "Maximum ${CustomBoardValidator.MAX_CELLS} " +
+                    "cells allowed."
+
+        BoardValidationError.DISCONNECTED_CELLS ->
+            "All cells must be connected."
+    }
+}
+
+@Composable
+private fun BoardPreviewDialog(
+    gridType: GridType,
+    cells: Set<CellPosition>,
+    onDismiss: () -> Unit
+) {
+    val definition = androidx.compose.runtime.remember(
+        gridType,
+        cells
+    ) {
+        BoardDefinition(
+            gridType,
+            cells
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Board Preview")
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment =
+                    Alignment.CenterHorizontally,
+                verticalArrangement =
+                    Arrangement.spacedBy(12.dp)
+            ) {
+                BoardPreview(
+                    board = definition,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                )
+
+                Text(
+                    text = "${cells.size} cells",
+                    style =
+                        MaterialTheme.typography.bodyMedium
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss
+            ) {
+                Text("Close")
+            }
+        }
+    )
+}

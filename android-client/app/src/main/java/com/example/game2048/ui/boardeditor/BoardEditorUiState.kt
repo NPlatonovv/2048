@@ -1,0 +1,54 @@
+package com.example.game2048.ui.boardeditor
+
+import com.example.game2048.core.CellPosition
+import com.example.game2048.core.GridType
+import com.example.game2048.domain.board.BoardValidationError
+import com.example.game2048.domain.board.CustomBoardValidator
+
+data class BoardEditorUiState(
+    val name: String = "",
+    val gridType: GridType = GridType.SQUARE,
+    val selectedCells: Set<CellPosition> =
+        EditorGrid.initialCells(GridType.SQUARE),
+    val isSaving: Boolean = false,
+    val isSaved: Boolean = false,
+    val errorMessage: String? = null
+) {
+    val availableCells: Set<CellPosition>
+        get() = EditorGrid.availableCells(gridType)
+
+    val cellCount: Int
+        get() = selectedCells.size
+
+    val validation
+        get() = CustomBoardValidator.validate(
+            name = name,
+            gridType = gridType,
+            cells = selectedCells
+        )
+
+    val shapeErrors: Set<BoardValidationError>
+        get() = validation.errors.filter {
+            it != BoardValidationError.EMPTY_NAME &&
+                    it != BoardValidationError.NAME_TOO_LONG
+        }.toSet()
+
+    val isShapeValid: Boolean
+        get() = shapeErrors.isEmpty()
+
+    val canSave: Boolean
+        get() = validation.isValid &&
+                !isSaving &&
+                !isSaved &&
+                selectedCells.all {
+                    it in availableCells
+                }
+
+    val hasUnsavedChanges: Boolean
+        get() = !isSaved && (
+                name.isNotEmpty() ||
+                        gridType != GridType.SQUARE ||
+                        selectedCells !=
+                        EditorGrid.initialCells(GridType.SQUARE)
+                )
+}

@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 class BoardsViewModel(
-    repository: BoardRepository = InMemoryBoardRepository()
+    internal val repository: BoardRepository =
+        InMemoryBoardRepository()
 ) : ViewModel() {
 
     private val selectedTab = MutableStateFlow(
