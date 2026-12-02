@@ -13,6 +13,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.game2048.domain.board.StandardBoard
 import com.example.game2048.ui.boardselection.SelectBoardScreen
+import com.example.game2048.ui.boards.BoardsScreen
+import com.example.game2048.ui.boards.BoardsViewModel
 import com.example.game2048.ui.game.GameScreen
 import com.example.game2048.ui.game.GameViewModel
 import com.example.game2048.ui.game.dialogs.ReplaceGameConfirmationDialog
@@ -21,7 +23,8 @@ import com.example.game2048.ui.menu.MainMenuScreen
 @Composable
 fun AppNavigation(
     modifier: Modifier = Modifier,
-    gameViewModel: GameViewModel = viewModel()
+    gameViewModel: GameViewModel = viewModel(),
+    boardsViewModel: BoardsViewModel = viewModel()
 ) {
     val navController = rememberNavController()
 
@@ -66,7 +69,13 @@ fun AppNavigation(
                         launchSingleTop = true
                     }
                 },
-                onBoards = null,
+                onBoards = {
+                    navController.navigate(
+                        Screen.BOARDS.route
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
                 onLeaderboard = null,
                 onSettings = null
             )
@@ -118,7 +127,8 @@ fun AppNavigation(
                 onKeepPlaying = gameViewModel::keepPlaying,
                 onFinishGame = gameViewModel::finishGame,
                 onDismissError = gameViewModel::dismissError,
-                onAnimationFinished = gameViewModel::completeAnimation,
+                onAnimationFinished =
+                    gameViewModel::completeAnimation,
                 onNewGame = {
                     navController.navigate(
                         Screen.SELECT_BOARD.route
@@ -135,6 +145,19 @@ fun AppNavigation(
                         Screen.MAIN_MENU.route,
                         inclusive = false
                     )
+                }
+            )
+        }
+
+        composable(Screen.BOARDS.route) {
+            val boardsUiState by boardsViewModel.uiState
+                .collectAsStateWithLifecycle()
+
+            BoardsScreen(
+                uiState = boardsUiState,
+                onTabSelected = boardsViewModel::selectTab,
+                onBack = {
+                    navController.popBackStack()
                 }
             )
         }

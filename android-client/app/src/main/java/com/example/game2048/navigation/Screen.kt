@@ -5,5 +5,6 @@ enum class Screen(
 ) {
 	MAIN_MENU("main_menu"),
 	SELECT_BOARD("select_board"),
-	GAME("game")
+	GAME("game"),
+	BOARDS("boards")
 }

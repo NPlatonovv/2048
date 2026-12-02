@@ -171,6 +171,65 @@ class AppNavigationTest {
             .assertIsNotEnabled()
     }
 
+    @Test
+    fun shouldOpenBoardsScreen() {
+        composeTestRule
+            .onNodeWithText("Boards")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("My Boards")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Browse Boards")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldReturnFromBoardsToMainMenu() {
+        composeTestRule
+            .onNodeWithText("Boards")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("New Game")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("My Boards")
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun shouldPreserveUnfinishedGameWhenVisitingBoards() {
+        startGame()
+
+        returnToMainMenu()
+
+        composeTestRule
+            .onNodeWithText("Boards")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Continue")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithTag("game_board")
+            .assertIsDisplayed()
+    }
+
     private fun openBoardSelection() {
         composeTestRule
             .onNodeWithText("New Game")
