@@ -20,6 +20,8 @@ public final class MoveProcessor {
 
         Map<CellPosition, Long> result = new HashMap<>();
 
+        List<TileMotion> motions = new ArrayList<>();
+
         long scoreGained = 0L;
 
         for (CellPosition position : board.getCells()) {
@@ -31,14 +33,18 @@ public final class MoveProcessor {
 
             List<CellPosition> line = collectLine(board, position, direction);
 
-            long lineScore = processLine(line, state, result);
+            long lineScore = processLine(line, state, result, motions);
 
             scoreGained = Math.addExact(scoreGained, lineScore);
         }
 
         boolean changed = !result.equals(state.getTiles());
 
-        return new MoveResult(result, scoreGained, changed);
+        if (!changed) {
+            motions.clear();
+        }
+
+        return new MoveResult(result, scoreGained, changed, motions);
     }
 
     private List<CellPosition> collectLine(BoardDefinition board, CellPosition start, Direction direction) {
@@ -55,38 +61,53 @@ public final class MoveProcessor {
         return line;
     }
 
-    private long processLine(List<CellPosition> line, GameState state, Map<CellPosition, Long> result) {
-        List<Long> values = new ArrayList<>();
+    private long processLine(
+        List<CellPosition> line,
+        GameState state,
+        Map<CellPosition, Long> result,
+        List<TileMotion> motions
+    ) {
+        List<CellPosition> occupiedCells = new ArrayList<>();
 
         for (CellPosition position : line) {
-            long value = state.getTileValue(position);
-
-            if (value != 0L) {
-                values.add(value);
+            if (!state.isEmpty(position)) {
+                occupiedCells.add(position);
             }
         }
 
         long scoreGained = 0L;
+
         int targetIndex = 0;
-        int index = 0;
+        int sourceIndex = 0;
 
-        while (index < values.size()) {
-            long value = values.get(index);
-
-            if (index + 1 < values.size() && value == values.get(index + 1)) {
-                value = Math.addExact(value, value); // Защита от переполнения лонга. Выбросит AriphmeticEx вместо неправильного числа
-
-                scoreGained = Math.addExact(scoreGained, value);
-
-                index += 2;
-            } else {
-                index++;
-            }
+        while (sourceIndex < occupiedCells.size()) {
+            CellPosition source = occupiedCells.get(sourceIndex);
 
             CellPosition target = line.get(targetIndex);
 
+            long value = state.getTileValue(source);
+
+            motions.add(new TileMotion(source, target, value));
+
+            if (sourceIndex + 1 < occupiedCells.size()) {
+                CellPosition nextSource = occupiedCells.get(sourceIndex + 1);
+
+                long nextValue = state.getTileValue(nextSource);
+
+                if (value == nextValue) {
+                    motions.add(new TileMotion(nextSource, target, nextValue));
+
+                    value = Math.addExact(value, nextValue);
+
+                    scoreGained = Math.addExact(scoreGained, value);
+
+                    sourceIndex++;
+                }
+            }
+
             result.put(target, value);
 
+            sourceIndex++;
             targetIndex++;
         }
 

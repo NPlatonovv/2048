@@ -94,7 +94,7 @@ class GameViewModelTest {
             )
         )
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         val state = viewModel.uiState.value
 
@@ -121,7 +121,7 @@ class GameViewModelTest {
 
         val before = viewModel.uiState.value
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         assertSame(
             before,
@@ -135,7 +135,7 @@ class GameViewModelTest {
 
         val before = viewModel.uiState.value
 
-        viewModel.move(Direction.UPPER_LEFT)
+        moveAndComplete(Direction.UPPER_LEFT)
 
         assertSame(
             before,
@@ -147,7 +147,7 @@ class GameViewModelTest {
     fun shouldIgnoreMoveBeforeGameStarts() {
         val before = viewModel.uiState.value
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         assertSame(
             before,
@@ -166,7 +166,7 @@ class GameViewModelTest {
 
         val before = engine.getState()
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         assertTrue(
             viewModel.uiState.value.canUndo
@@ -192,7 +192,7 @@ class GameViewModelTest {
             )
         )
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         viewModel.restartGame()
 
@@ -218,7 +218,7 @@ class GameViewModelTest {
     fun shouldDetectVictory() {
         prepareVictoryCandidate()
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         val state = viewModel.uiState.value
 
@@ -238,7 +238,7 @@ class GameViewModelTest {
     fun shouldContinueAfterVictory() {
         prepareVictoryCandidate()
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         viewModel.keepPlaying()
 
@@ -260,7 +260,7 @@ class GameViewModelTest {
     fun shouldFinishGameAfterVictory() {
         prepareVictoryCandidate()
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         viewModel.finishGame()
 
@@ -287,7 +287,7 @@ class GameViewModelTest {
 
         val before = engine.getState()
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         val state = viewModel.uiState.value
 
@@ -304,6 +304,7 @@ class GameViewModelTest {
             viewModel.uiState.value.errorMessage
         )
     }
+
     @Test
     fun shouldUpdateBestScoreAfterSuccessfulMove() {
         prepareGame(
@@ -313,7 +314,7 @@ class GameViewModelTest {
             )
         )
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         val state = viewModel.uiState.value
 
@@ -330,7 +331,8 @@ class GameViewModelTest {
             )
         )
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
+
         viewModel.undo()
 
         val state = viewModel.uiState.value
@@ -348,7 +350,8 @@ class GameViewModelTest {
             )
         )
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
+
         viewModel.restartGame()
 
         val state = viewModel.uiState.value
@@ -366,7 +369,7 @@ class GameViewModelTest {
             )
         )
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         assertEquals(
             4L,
@@ -454,7 +457,7 @@ class GameViewModelTest {
 
         val before = viewModel.uiState.value
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
 
         assertSame(
             before,
@@ -473,7 +476,8 @@ class GameViewModelTest {
             )
         )
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
+
         viewModel.pauseGame()
 
         val before = viewModel.uiState.value
@@ -523,7 +527,8 @@ class GameViewModelTest {
     fun shouldNotPauseDuringVictory() {
         prepareVictoryCandidate()
 
-        viewModel.move(Direction.LEFT)
+        moveAndComplete(Direction.LEFT)
+
         viewModel.pauseGame()
 
         val state = viewModel.uiState.value
@@ -535,6 +540,135 @@ class GameViewModelTest {
 
         assertFalse(state.isPaused)
         assertFalse(state.canMove)
+    }
+
+    @Test
+    fun shouldStartAnimationAfterSuccessfulMove() {
+        prepareGame(
+            tiles = mapOf(
+                CellPosition(0, 0) to 2L,
+                CellPosition(1, 0) to 2L
+            )
+        )
+
+        viewModel.move(Direction.LEFT)
+
+        val state = viewModel.uiState.value
+
+        assertTrue(state.isAnimating)
+        assertFalse(state.canMove)
+        assertNotNull(state.animation)
+
+        val animation = state.animation!!
+
+        assertEquals(2, animation.motions.size)
+
+        assertTrue(
+            CellPosition(0, 0) in animation.mergedCells
+        )
+
+        assertNotNull(animation.spawnedCell)
+    }
+
+    @Test
+    fun shouldNotAnimateUnsuccessfulMove() {
+        prepareGame(
+            tiles = mapOf(
+                CellPosition(0, 0) to 2L,
+                CellPosition(1, 0) to 4L
+            )
+        )
+
+        viewModel.move(Direction.LEFT)
+
+        assertFalse(
+            viewModel.uiState.value.isAnimating
+        )
+
+        assertNull(
+            viewModel.uiState.value.animation
+        )
+    }
+
+    @Test
+    fun shouldBlockGameActionsDuringAnimation() {
+        prepareGame(
+            tiles = mapOf(
+                CellPosition(0, 0) to 2L,
+                CellPosition(1, 0) to 2L
+            )
+        )
+
+        viewModel.move(Direction.LEFT)
+
+        val before = viewModel.uiState.value
+
+        viewModel.move(Direction.RIGHT)
+        viewModel.undo()
+        viewModel.pauseGame()
+
+        assertSame(
+            before,
+            viewModel.uiState.value
+        )
+    }
+
+    @Test
+    fun shouldEnableMovementAfterAnimation() {
+        prepareGame(
+            tiles = mapOf(
+                CellPosition(0, 0) to 2L,
+                CellPosition(1, 0) to 2L
+            )
+        )
+
+        viewModel.move(Direction.LEFT)
+
+        val before = viewModel.uiState.value
+        val animation = before.animation!!
+
+        viewModel.completeAnimation(animation)
+
+        val after = viewModel.uiState.value
+
+        assertFalse(after.isAnimating)
+        assertTrue(after.canMove)
+        assertTrue(after.canUndo)
+
+        assertSame(
+            before.gameState,
+            after.gameState
+        )
+    }
+
+    @Test
+    fun shouldIgnoreOutdatedAnimationCompletion() {
+        prepareGame(
+            tiles = mapOf(
+                CellPosition(0, 0) to 2L,
+                CellPosition(1, 0) to 2L
+            )
+        )
+
+        viewModel.move(Direction.LEFT)
+
+        val oldAnimation =
+            viewModel.uiState.value.animation!!
+
+        viewModel.completeAnimation(oldAnimation)
+
+        viewModel.move(Direction.RIGHT)
+
+        val before = viewModel.uiState.value
+
+        assertTrue(before.isAnimating)
+
+        viewModel.completeAnimation(oldAnimation)
+
+        assertSame(
+            before,
+            viewModel.uiState.value
+        )
     }
 
     private fun prepareVictoryCandidate() {
@@ -561,5 +695,13 @@ class GameViewModelTest {
         )
 
         viewModel.restoreGame(board, state)
+    }
+
+    private fun moveAndComplete(direction: Direction) {
+        viewModel.move(direction)
+
+        viewModel.uiState.value.animation?.let {
+            viewModel.completeAnimation(it)
+        }
     }
 }

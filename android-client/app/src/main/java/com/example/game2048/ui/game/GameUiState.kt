@@ -3,6 +3,7 @@ package com.example.game2048.ui.game
 import com.example.game2048.core.GameState
 import com.example.game2048.core.GameStatus
 import com.example.game2048.domain.board.StandardBoard
+import com.example.game2048.ui.game.animation.MoveAnimation
 
 data class GameUiState(
     val board: StandardBoard? = null,
@@ -10,7 +11,8 @@ data class GameUiState(
     val canUndo: Boolean = false,
     val errorMessage: String? = null,
     val bestScore: Long = 0L,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    val animation: MoveAnimation? = null
 ) {
     val canContinue: Boolean
         get() = gameState?.status == GameStatus.ACTIVE ||
@@ -22,8 +24,12 @@ data class GameUiState(
     val status: GameStatus?
         get() = gameState?.status
 
+    val isAnimating: Boolean
+        get() = animation != null
+
     val canMove: Boolean
         get() = status == GameStatus.ACTIVE &&
                 !isPaused &&
+                !isAnimating &&
                 errorMessage == null
 }

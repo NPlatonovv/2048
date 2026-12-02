@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import com.example.game2048.core.Direction
 import com.example.game2048.core.GameEngine
 import com.example.game2048.core.GameState
-import com.example.game2048.core.GameStatus
 import com.example.game2048.domain.board.StandardBoard
+import com.example.game2048.ui.game.animation.MoveAnimation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,13 +48,35 @@ class GameViewModel(
 
         try {
             if (engine.move(direction)) {
-                publishState()
+
+                val animation = engine.lastMoveResult?.let {
+                    MoveAnimation(
+                        result = it,
+                        state = engine.getState()
+                    )
+                }
+
+                publishState(
+                    animation = animation
+                )
             }
         } catch (_: ArithmeticException) {
             _uiState.value = _uiState.value.copy(
                 errorMessage = "Game value limit reached."
             )
         }
+    }
+
+    fun completeAnimation(animation: MoveAnimation) {
+        val state = _uiState.value
+
+        if (state.animation !== animation) {
+            return
+        }
+
+        _uiState.value = state.copy(
+            animation = null
+        )
     }
 
     fun undo() {
@@ -70,9 +92,7 @@ class GameViewModel(
     fun pauseGame() {
         val state = _uiState.value
 
-        if (state.status != GameStatus.ACTIVE ||
-            state.errorMessage != null
-        ) {
+        if (!state.canMove) {
             return
         }
 
@@ -92,12 +112,20 @@ class GameViewModel(
     }
 
     fun keepPlaying() {
+        if (_uiState.value.isAnimating) {
+            return
+        }
+
         if (engine.hasGame() && engine.keepPlaying()) {
             publishState()
         }
     }
 
     fun finishGame() {
+        if (_uiState.value.isAnimating) {
+            return
+        }
+
         if (engine.hasGame() && engine.finishGame()) {
             publishState()
         }
@@ -129,7 +157,8 @@ class GameViewModel(
     }
 
     private fun publishState(
-        board: StandardBoard? = _uiState.value.board
+        board: StandardBoard? = _uiState.value.board,
+        animation: MoveAnimation? = null
     ) {
         val state = engine.getState()
 
@@ -152,7 +181,8 @@ class GameViewModel(
             board = board,
             gameState = state,
             canUndo = engine.canUndo(),
-            bestScore = bestScore
+            bestScore = bestScore,
+            animation = animation
         )
     }
 }

@@ -13,6 +13,7 @@ public final class GameEngine {
 
     private GameState currentState;
     private GameState previousState;
+    private MoveResult lastMoveResult;
 
     public GameEngine() {
         this(new TileSpawner());
@@ -27,6 +28,7 @@ public final class GameEngine {
     public GameState startNewGame(BoardDefinition board) {
         currentState = gameFactory.createGame(board);
         previousState = null;
+        lastMoveResult = null;
 
         return currentState;
     }
@@ -64,6 +66,7 @@ public final class GameEngine {
 
         previousState = state;
         currentState = nextState;
+        lastMoveResult = moveResult;
 
         return true;
     }
@@ -79,6 +82,7 @@ public final class GameEngine {
 
         currentState = previousState;
         previousState = null;
+        lastMoveResult = null;
 
         return true;
     }
@@ -107,6 +111,7 @@ public final class GameEngine {
         currentState = changeStatus(state, GameStatus.FINISHED);
 
         previousState = null;
+        lastMoveResult = null;
 
         return true;
     }
@@ -128,6 +133,7 @@ public final class GameEngine {
 
         this.currentState = state;
         this.previousState = previousState;
+        this.lastMoveResult = null;
     }
 
     public boolean hasGame() {
@@ -144,6 +150,10 @@ public final class GameEngine {
 
     public GameState getPreviousState() {
         return previousState;
+    }
+
+    public MoveResult getLastMoveResult() {
+        return lastMoveResult;
     }
 
     private boolean containsVictoryTile(Map<CellPosition, Long> tiles) {

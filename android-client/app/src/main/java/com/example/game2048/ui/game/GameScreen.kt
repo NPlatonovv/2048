@@ -43,6 +43,13 @@ import com.example.game2048.ui.game.dialogs.PauseDialog
 import com.example.game2048.ui.game.dialogs.RestartConfirmationDialog
 import com.example.game2048.ui.game.dialogs.VictoryDialog
 import com.example.game2048.ui.game.input.swipeGesture
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import com.example.game2048.ui.game.animation.MoveAnimation
 
 @Composable
 fun GameScreen(
@@ -57,6 +64,7 @@ fun GameScreen(
     onFinishGame: () -> Unit,
     onMainMenu: () -> Unit,
     onDismissError: () -> Unit,
+    onAnimationFinished: (MoveAnimation) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state = uiState.gameState
@@ -87,10 +95,39 @@ fun GameScreen(
 
     val darkTheme = isSystemInDarkTheme()
 
+    val animation = uiState.animation
+
+    val animationProgress = remember(animation) {
+        Animatable(
+            if (animation == null) 1f else 0f
+        )
+    }
+
+    val currentOnAnimationFinished by rememberUpdatedState(
+        onAnimationFinished
+    )
+
+    LaunchedEffect(animation) {
+        if (animation != null) {
+            animationProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = 220,
+                    easing = LinearEasing
+                )
+            )
+
+            currentOnAnimationFinished(animation)
+        }
+    }
+
     BackHandler(
         enabled = true
     ) {
         when {
+            uiState.isAnimating ->
+                Unit
+
             uiState.errorMessage != null ->
                 onDismissError()
 
@@ -179,7 +216,9 @@ fun GameScreen(
                                 gridType = state.board.gridType,
                                 enabled = uiState.canMove,
                                 onSwipe = onMove
-                            )
+                            ),
+                        animation = animation,
+                        animationProgress = animationProgress.value
                     )
                 }
             }
@@ -204,6 +243,8 @@ fun GameScreen(
     }
 
     when {
+        uiState.isAnimating -> Unit
+
         uiState.errorMessage != null -> {
             GameErrorDialog(
                 message = uiState.errorMessage,

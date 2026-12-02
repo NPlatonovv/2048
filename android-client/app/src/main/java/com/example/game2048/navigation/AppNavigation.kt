@@ -118,6 +118,7 @@ fun AppNavigation(
                 onKeepPlaying = gameViewModel::keepPlaying,
                 onFinishGame = gameViewModel::finishGame,
                 onDismissError = gameViewModel::dismissError,
+                onAnimationFinished = gameViewModel::completeAnimation,
                 onNewGame = {
                     navController.navigate(
                         Screen.SELECT_BOARD.route
