@@ -1,75 +1,113 @@
 package com.example.game2048.ui.game
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.game2048.core.Direction
 import com.example.game2048.core.GameEngine
 import com.example.game2048.core.GameState
 import com.example.game2048.core.GameStatus
+import com.example.game2048.data.game.GameSaveCoordinator
 import com.example.game2048.domain.board.BoardRecordKey
+import com.example.game2048.domain.board.BoardSnapshot
 import com.example.game2048.domain.board.PlayableBoard
+import com.example.game2048.domain.game.SavedGame
 import com.example.game2048.ui.game.animation.MoveAnimation
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 class GameViewModel(
-    private val engine: GameEngine = GameEngine()
+    private val engine: GameEngine = GameEngine(),
+    private val saveCoordinator: GameSaveCoordinator? = null
 ) : ViewModel() {
 
     private val bestScores =
         mutableMapOf<BoardRecordKey, Long>()
 
-    private val _uiState = MutableStateFlow(
-        GameUiState()
-    )
+    private val _uiState =
+        MutableStateFlow(GameUiState())
 
-    val uiState: StateFlow<GameUiState> =
-        _uiState.asStateFlow()
+    val uiState = _uiState.asStateFlow()
 
-    fun startNewGame(board: PlayableBoard) {
-        engine.startNewGame(board.definition)
+    init {
+        if (saveCoordinator != null) {
+            viewModelScope.launch {
+
+                saveCoordinator.lastError.collect { error ->
+
+                    if (error != null) {
+                        _uiState.update {
+                            it.copy(
+                                errorMessage =
+                                    "Unable to save game progress."
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun startNewGame(
+        board: PlayableBoard
+    ) {
+        engine.startNewGame(
+            board.definition
+        )
 
         publishState(board = board)
     }
 
     fun restartGame() {
-        val board = _uiState.value.board ?: return
+        val board = _uiState.value.board
+            ?: return
 
         startNewGame(board)
     }
 
-    fun move(direction: Direction) {
+    fun move(
+        direction: Direction
+    ) {
         val state = _uiState.value
 
         if (!state.canMove) {
             return
         }
 
-        val board = state.board ?: return
+        val board = state.board
+            ?: return
 
         if (!board.gridType.supports(direction)) {
             return
         }
 
         try {
-            if (engine.move(direction)) {
-                val animation =
-                    engine.lastMoveResult?.let {
-                        MoveAnimation(
-                            result = it,
-                            state = engine.getState()
-                        )
-                    }
+            if (!engine.move(direction)) {
+                return
+            }
 
-                publishState(
-                    animation = animation
+            val result = requireNotNull(
+                engine.getLastMoveResult()
+            )
+
+            val animation = MoveAnimation(
+                result = result,
+                state = engine.getState()
+            )
+
+            publishState(
+                board = board,
+                animation = animation
+            )
+
+        } catch (_: ArithmeticException) {
+            _uiState.update {
+                it.copy(
+                    errorMessage =
+                        "Game value limit reached."
                 )
             }
-        } catch (_: ArithmeticException) {
-            _uiState.value = state.copy(
-                errorMessage =
-                    "Game value limit reached."
-            )
         }
     }
 
@@ -78,9 +116,11 @@ class GameViewModel(
             return
         }
 
-        if (engine.undo()) {
-            publishState()
+        if (!engine.undo()) {
+            return
         }
+
+        publishState()
     }
 
     fun pauseGame() {
@@ -90,26 +130,27 @@ class GameViewModel(
             return
         }
 
-        _uiState.value = state.copy(
-            isPaused = true
-        )
+        _uiState.update {
+            it.copy(
+                isPaused = true
+            )
+        }
     }
 
     fun resumeGame() {
-        val state = _uiState.value
-
-        if (!state.isPaused) {
+        if (!_uiState.value.isPaused) {
             return
         }
 
-        _uiState.value = state.copy(
-            isPaused = false
-        )
+        _uiState.update {
+            it.copy(
+                isPaused = false
+            )
+        }
     }
 
     fun keepPlaying() {
-        if (
-            !engine.hasGame() ||
+        if (!engine.hasGame() ||
             _uiState.value.isAnimating
         ) {
             return
@@ -121,8 +162,7 @@ class GameViewModel(
     }
 
     fun finishGame() {
-        if (
-            !engine.hasGame() ||
+        if (!engine.hasGame() ||
             _uiState.value.isAnimating
         ) {
             return
@@ -136,21 +176,23 @@ class GameViewModel(
     fun completeAnimation(
         animation: MoveAnimation
     ) {
-        val state = _uiState.value
-
-        if (state.animation !== animation) {
+        if (_uiState.value.animation !== animation) {
             return
         }
 
-        _uiState.value = state.copy(
-            animation = null
-        )
+        _uiState.update {
+            it.copy(
+                animation = null
+            )
+        }
     }
 
     fun dismissError() {
-        _uiState.value = _uiState.value.copy(
-            errorMessage = null
-        )
+        _uiState.update {
+            it.copy(
+                errorMessage = null
+            )
+        }
     }
 
     fun restoreGame(
@@ -160,9 +202,10 @@ class GameViewModel(
     ) {
         require(
             board.gridType == state.board.gridType &&
-                    board.definition.cells == state.board.cells
+                    board.definition.cells ==
+                    state.board.cells
         ) {
-            "Game state does not match the board definition"
+            "Game state does not match the board"
         }
 
         engine.restoreGame(
@@ -170,39 +213,83 @@ class GameViewModel(
             previousState
         )
 
-        publishState(board = board)
+        publishState(
+            board = board,
+            persist = false
+        )
     }
 
     private fun publishState(
-        board: PlayableBoard? = _uiState.value.board,
-        animation: MoveAnimation? = null
+        board: PlayableBoard =
+            requireNotNull(_uiState.value.board),
+        animation: MoveAnimation? = null,
+        persist: Boolean = true
     ) {
-        val gameState = engine.getState()
+        val state = engine.getState()
 
-        val bestScore = if (board != null) {
-            val key = BoardRecordKey.from(board)
+        val recordKey =
+            BoardRecordKey.from(board)
 
-            val previousBest =
-                bestScores[key] ?: 0L
+        val bestScore = maxOf(
+            bestScores[recordKey] ?: 0L,
+            state.score
+        )
 
-            val updatedBest = maxOf(
-                previousBest,
-                gameState.score
-            )
-
-            bestScores[key] = updatedBest
-
-            updatedBest
-        } else {
-            0L
-        }
+        bestScores[recordKey] = bestScore
 
         _uiState.value = GameUiState(
             board = board,
-            gameState = gameState,
+            gameState = state,
             canUndo = engine.canUndo(),
             bestScore = bestScore,
             animation = animation
         )
+
+        if (persist) {
+            persistGame(
+                board = board,
+                state = state
+            )
+        }
+    }
+
+    private fun persistGame(
+        board: PlayableBoard,
+        state: GameState
+    ) {
+        val coordinator =
+            saveCoordinator ?: return
+
+        try {
+            when (state.status) {
+
+                GameStatus.ACTIVE,
+                GameStatus.VICTORY -> {
+
+                    val savedGame = SavedGame(
+                        board = BoardSnapshot.from(board),
+                        currentState = state,
+                        previousState =
+                            engine.getPreviousState()
+                    )
+
+                    coordinator.save(savedGame)
+                }
+
+                GameStatus.GAME_OVER,
+                GameStatus.FINISHED -> {
+
+                    coordinator.clear()
+                }
+            }
+
+        } catch (exception: Exception) {
+            _uiState.update {
+                it.copy(
+                    errorMessage =
+                        "Unable to save game progress."
+                )
+            }
+        }
     }
 }
