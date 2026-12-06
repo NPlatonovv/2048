@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
 
 class GameViewModel(
     private val engine: GameEngine = GameEngine(),
@@ -26,6 +28,10 @@ class GameViewModel(
 
     private val bestScores =
         mutableMapOf<BoardRecordKey, Long>()
+
+    private var observedRecordKey: BoardRecordKey? = null
+
+    private var recordObservationJob: Job? = null
 
     private val _uiState =
         MutableStateFlow(GameUiState())
@@ -45,7 +51,9 @@ class GameViewModel(
     init {
         if (saveCoordinator != null) {
             viewModelScope.launch {
-                saveCoordinator.lastError.collect { error ->
+
+                saveCoordinator.lastRecordError.collect { error ->
+
                     if (
                         error != null &&
                         _startupState.value == GameStartupState.Ready
@@ -53,7 +61,7 @@ class GameViewModel(
                         _uiState.update {
                             it.copy(
                                 errorMessage =
-                                    "Unable to save game progress."
+                                    "Unable to save the local best score."
                             )
                         }
                     }
@@ -270,6 +278,13 @@ class GameViewModel(
             animation = animation
         )
 
+        observeBestScore(recordKey)
+
+        persistBestScore(
+            key = recordKey,
+            score = bestScore
+        )
+
         if (persist) {
             persistGame(
                 board = board,
@@ -379,6 +394,99 @@ class GameViewModel(
             } catch (_: Exception) {
                 _startupState.value = GameStartupState.Error(
                     message = "Unable to delete the saved game."
+                )
+            }
+        }
+    }
+
+    private fun observeBestScore(
+        key: BoardRecordKey
+    ) {
+        val coordinator = saveCoordinator ?: return
+
+        if (
+            observedRecordKey == key &&
+            recordObservationJob?.isActive == true
+        ) {
+            return
+        }
+
+        recordObservationJob?.cancel()
+
+        observedRecordKey = key
+
+        recordObservationJob = viewModelScope.launch {
+
+            coordinator.observeBestScore(key)
+                .catch { exception ->
+
+                    if (exception is CancellationException) {
+                        throw exception
+                    }
+
+                    if (observedRecordKey == key) {
+                        _uiState.update {
+                            it.copy(
+                                errorMessage =
+                                    "Unable to load the local best score."
+                            )
+                        }
+                    }
+                }
+                .collect { storedBestScore ->
+
+                    if (observedRecordKey != key) {
+                        return@collect
+                    }
+
+                    val bestScore = maxOf(
+                        bestScores[key] ?: 0L,
+                        storedBestScore
+                    )
+
+                    bestScores[key] = bestScore
+
+                    _uiState.update { current ->
+
+                        val currentKey = current.board?.let {
+                            BoardRecordKey.from(it)
+                        }
+
+                        if (currentKey == key) {
+                            current.copy(
+                                bestScore = maxOf(
+                                    current.bestScore,
+                                    bestScore
+                                )
+                            )
+                        } else {
+                            current
+                        }
+                    }
+                }
+        }
+    }
+
+    private fun persistBestScore(
+        key: BoardRecordKey,
+        score: Long
+    ) {
+        val coordinator = saveCoordinator ?: return
+
+        try {
+            coordinator.recordBest(
+                key = key,
+                score = score
+            )
+
+        } catch (exception: CancellationException) {
+            throw exception
+
+        } catch (_: Exception) {
+            _uiState.update {
+                it.copy(
+                    errorMessage =
+                        "Unable to save the local best score."
                 )
             }
         }

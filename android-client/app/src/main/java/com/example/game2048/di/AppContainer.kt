@@ -3,9 +3,11 @@ package com.example.game2048.di
 import android.content.Context
 import com.example.game2048.data.board.RoomBoardRepository
 import com.example.game2048.data.game.GameSaveCoordinator
+import com.example.game2048.data.game.RoomLocalRecordRepository
 import com.example.game2048.data.game.RoomSavedGameRepository
 import com.example.game2048.data.local.GameDatabase
 import com.example.game2048.domain.board.BoardRepository
+import com.example.game2048.domain.game.LocalRecordRepository
 import com.example.game2048.domain.game.SavedGameRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,10 +42,17 @@ class AppContainer(
         )
     }
 
+    val localRecordRepository: LocalRecordRepository by lazy {
+        RoomLocalRecordRepository(
+            dao = database.localRecordDao()
+        )
+    }
+
     val gameSaveCoordinator: GameSaveCoordinator by lazy {
         GameSaveCoordinator(
             repository = savedGameRepository,
-            scope = applicationScope
+            scope = applicationScope,
+            recordRepository = localRecordRepository
         )
     }
 }
