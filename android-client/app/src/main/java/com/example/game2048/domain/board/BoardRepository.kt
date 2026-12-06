@@ -6,9 +6,23 @@ interface BoardRepository {
 
     val boards: Flow<List<CustomBoard>>
 
-    suspend fun findById(id: String): CustomBoard?
+    suspend fun findById(
+        id: String
+    ): CustomBoard?
 
-    suspend fun saveDraft(board: CustomBoard)
+    suspend fun createDraft(
+        board: CustomBoard
+    )
 
-    suspend fun deleteDraft(id: String): Boolean
+    suspend fun updateDraft(
+        board: CustomBoard
+    ): Boolean
+
+    suspend fun deleteDraft(
+        id: String
+    ): Boolean
+
+    suspend fun saveDraft(
+        board: CustomBoard
+    )
 }

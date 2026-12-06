@@ -197,29 +197,30 @@ class BoardEditorViewModel(
             try {
                 val original = state.originalBoard
 
-                val board = if (original == null) {
-                    CustomBoard.createDraft(
+                if (original == null) {
+
+                    val board = CustomBoard.createDraft(
                         name = state.name,
                         gridType = state.gridType,
                         cells = state.selectedCells
                     )
+
+                    repository.createDraft(board)
+
                 } else {
-                    val current = repository.findById(
-                        original.id
+
+                    val updatedBoard = original.edit(
+                        name = state.name,
+                        gridType = state.gridType,
+                        cells = state.selectedCells
                     )
 
-                    check(current != null && current.isEditable) {
+                    check(
+                        repository.updateDraft(updatedBoard)
+                    ) {
                         "Draft is no longer available"
                     }
-
-                    current.edit(
-                        name = state.name,
-                        gridType = state.gridType,
-                        cells = state.selectedCells
-                    )
                 }
-
-                repository.saveDraft(board)
 
                 _uiState.update {
                     it.copy(
@@ -227,6 +228,7 @@ class BoardEditorViewModel(
                         isSaved = true
                     )
                 }
+
             } catch (exception: CancellationException) {
                 throw exception
             } catch (_: Exception) {

@@ -238,6 +238,68 @@ class CustomBoardTest {
         )
     }
 
+    @Test
+    fun shouldRestoreBoardWithExistingId() {
+        val original = CustomBoard.createDraft(
+            name = "My Board",
+            gridType = GridType.SQUARE,
+            cells = BoardFactory.square(3).cells
+        )
+
+        val restored = CustomBoard.restore(
+            id = original.id,
+            name = original.title,
+            gridType = original.gridType,
+            cells = original.definition.cells,
+            status = original.status
+        )
+
+        assertEquals(original.id, restored.id)
+        assertEquals(original.title, restored.title)
+        assertEquals(original.gridType, restored.gridType)
+        assertEquals(original.status, restored.status)
+
+        assertEquals(
+            original.definition.cells,
+            restored.definition.cells
+        )
+    }
+
+    @Test
+    fun shouldRestorePublishedBoardAsNonEditable() {
+        val board = CustomBoard.restore(
+            id = "published-board-1",
+            name = "Published Board",
+            gridType = GridType.SQUARE,
+            cells = BoardFactory.square(3).cells,
+            status = BoardStatus.PUBLISHED
+        )
+
+        assertEquals(
+            BoardStatus.PUBLISHED,
+            board.status
+        )
+
+        assertFalse(board.isEditable)
+    }
+
+    @Test
+    fun shouldRejectInvalidRestoredBoard() {
+        assertThrows(
+            IllegalArgumentException::class.java
+        ) {
+            CustomBoard.restore(
+                id = "invalid-board",
+                name = "Invalid Board",
+                gridType = GridType.SQUARE,
+                cells = setOf(
+                    CellPosition(0, 0)
+                ),
+                status = BoardStatus.DRAFT
+            )
+        }
+    }
+
     private fun createDefaultBoard(): CustomBoard {
         return CustomBoard.createDraft(
             name = "My Board",

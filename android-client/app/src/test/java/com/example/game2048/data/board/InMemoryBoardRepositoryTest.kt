@@ -236,6 +236,67 @@ class InMemoryBoardRepositoryTest {
         )
     }
 
+    @Test
+    fun shouldCreateDraftExplicitly() = runBlocking {
+        val board = createDraft()
+
+        repository.createDraft(board)
+
+        assertEquals(
+            board.id,
+            repository.findById(board.id)?.id
+        )
+    }
+
+    @Test
+    fun shouldUpdateExistingDraftExplicitly() = runBlocking {
+        val original = createDraft()
+
+        repository.createDraft(original)
+
+        val updated = original.edit(
+            name = "Updated Board",
+            gridType = original.gridType,
+            cells = original.definition.cells
+        )
+
+        assertTrue(
+            repository.updateDraft(updated)
+        )
+
+        assertEquals(
+            "Updated Board",
+            repository.findById(original.id)?.title
+        )
+
+        assertEquals(
+            1,
+            repository.boards.first().size
+        )
+    }
+
+    @Test
+    fun shouldNotRecreateDeletedDraftDuringUpdate() =
+        runBlocking {
+
+            val board = createDraft()
+
+            repository.createDraft(board)
+            repository.deleteDraft(board.id)
+
+            assertFalse(
+                repository.updateDraft(board)
+            )
+
+            assertNull(
+                repository.findById(board.id)
+            )
+
+            assertTrue(
+                repository.boards.first().isEmpty()
+            )
+        }
+
     private fun createDraft(
         name: String = "My Board"
     ): CustomBoard {

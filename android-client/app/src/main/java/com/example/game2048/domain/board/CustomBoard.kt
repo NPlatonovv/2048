@@ -51,6 +51,27 @@ class CustomBoard private constructor(
             )
         }
 
+        fun restore(
+            id: String,
+            name: String,
+            gridType: GridType,
+            cells: Set<CellPosition>,
+            status: BoardStatus
+        ): CustomBoard {
+
+            require(id.isNotBlank()) {
+                "Board identifier cannot be blank"
+            }
+
+            return createValidated(
+                id = id,
+                name = name,
+                gridType = gridType,
+                cells = cells,
+                status = status
+            )
+        }
+
         private fun createValidated(
             id: String,
             name: String,

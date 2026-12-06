@@ -13,6 +13,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import com.example.game2048.navigation.AppNavigation
 import com.example.game2048.ui.theme.Game2048Theme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.game2048.ui.boards.BoardsViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -21,13 +23,26 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
+        val boardRepository =
+            (application as Game2048Application)
+                .container
+                .boardRepository
+
         setContent {
             Game2048Theme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
+                    val boardsViewModel: BoardsViewModel =
+                        viewModel {
+                            BoardsViewModel(
+                                repository = boardRepository
+                            )
+                        }
+
                     AppNavigation(
+                        boardsViewModel = boardsViewModel,
                         modifier = Modifier.windowInsetsPadding(
                             WindowInsets.safeDrawing
                         )

@@ -13,7 +13,9 @@ class InMemoryBoardRepository : BoardRepository {
     private val mutex = Mutex()
 
     private val _boards =
-        MutableStateFlow<List<CustomBoard>>(emptyList())
+        MutableStateFlow<List<CustomBoard>>(
+            emptyList()
+        )
 
     override val boards = _boards.asStateFlow()
 
@@ -26,31 +28,68 @@ class InMemoryBoardRepository : BoardRepository {
         }
     }
 
+    override suspend fun createDraft(
+        board: CustomBoard
+    ) {
+        require(board.status == BoardStatus.DRAFT)
+
+        mutex.withLock {
+            check(
+                _boards.value.none {
+                    it.id == board.id
+                }
+            ) {
+                "Board already exists"
+            }
+
+            _boards.value = _boards.value + board
+        }
+    }
+
+    override suspend fun updateDraft(
+        board: CustomBoard
+    ): Boolean = mutex.withLock {
+
+        require(board.status == BoardStatus.DRAFT)
+
+        val existing = _boards.value.firstOrNull {
+            it.id == board.id
+        }
+
+        if (existing == null || !existing.isEditable) {
+            return@withLock false
+        }
+
+        _boards.value = _boards.value.map {
+            if (it.id == board.id) {
+                board
+            } else {
+                it
+            }
+        }
+
+        true
+    }
+
     override suspend fun saveDraft(
         board: CustomBoard
     ) {
-        require(board.status == BoardStatus.DRAFT) {
-            "Only draft boards can be saved"
-        }
+        require(board.status == BoardStatus.DRAFT)
 
         mutex.withLock {
-            val currentBoards = _boards.value
-
-            val existingBoard = currentBoards.firstOrNull {
+            val existing = _boards.value.firstOrNull {
                 it.id == board.id
             }
 
             check(
-                existingBoard == null ||
-                        existingBoard.status == BoardStatus.DRAFT
-            ) {
-                "Published or hidden boards cannot be edited"
-            }
+                existing == null ||
+                        existing.isEditable
+            )
 
-            _boards.value = if (existingBoard == null) {
-                currentBoards + board
+            _boards.value = if (existing == null) {
+                _boards.value + board
             } else {
-                currentBoards.map {
+                _boards.value.map {
                     if (it.id == board.id) {
                         board
                     } else {
@@ -65,16 +104,16 @@ class InMemoryBoardRepository : BoardRepository {
         id: String
     ): Boolean = mutex.withLock {
 
-        val board = _boards.value.firstOrNull {
+        val existing = _boards.value.firstOrNull {
             it.id == id
-        } ?: return@withLock false
+        }
 
-        if (board.status != BoardStatus.DRAFT) {
+        if (existing == null || !existing.isEditable) {
             return@withLock false
         }
 
-        _boards.value = _boards.value.filterNot {
-            it.id == id
+        _boards.value = _boards.value.filter {
+            it.id != id
         }
 
         true

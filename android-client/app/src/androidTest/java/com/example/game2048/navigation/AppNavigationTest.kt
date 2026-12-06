@@ -1,14 +1,18 @@
 package com.example.game2048.navigation
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
-import com.example.game2048.MainActivity
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.game2048.data.board.InMemoryBoardRepository
+import com.example.game2048.ui.boards.BoardsViewModel
+import com.example.game2048.ui.theme.Game2048Theme
+import org.junit.Before
 
 
 @RunWith(AndroidJUnit4::class)
@@ -16,7 +20,28 @@ class AppNavigationTest {
 
     @get:Rule
     val composeTestRule =
-        createAndroidComposeRule<MainActivity>()
+        createComposeRule()
+
+    @Before
+    fun setUp() {
+        val repository = InMemoryBoardRepository()
+
+        composeTestRule.setContent {
+            Game2048Theme(darkTheme = false) {
+
+                val boardsViewModel: BoardsViewModel =
+                    viewModel {
+                        BoardsViewModel(
+                            repository = repository
+                        )
+                    }
+
+                AppNavigation(
+                    boardsViewModel = boardsViewModel
+                )
+            }
+        }
+    }
 
     @Test
     fun shouldDisplayMainMenu() {
