@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.game2048.navigation.AppNavigation
 import com.example.game2048.ui.boards.BoardsViewModel
+import com.example.game2048.ui.game.GameStartupState
 import com.example.game2048.ui.game.GameViewModel
+import com.example.game2048.ui.startup.GameStartupScreen
 import com.example.game2048.ui.theme.Game2048Theme
 
 class MainActivity : ComponentActivity() {
@@ -29,22 +33,17 @@ class MainActivity : ComponentActivity() {
                 .container
 
         setContent {
-
             Game2048Theme {
-
                 Surface(
                     modifier = Modifier
                         .fillMaxSize()
                         .safeDrawingPadding(),
-                    color =
-                        MaterialTheme.colorScheme.background
+                    color = MaterialTheme.colorScheme.background
                 ) {
-
                     val boardsViewModel: BoardsViewModel =
                         viewModel {
                             BoardsViewModel(
-                                repository =
-                                    container.boardRepository
+                                repository = container.boardRepository
                             )
                         }
 
@@ -52,14 +51,31 @@ class MainActivity : ComponentActivity() {
                         viewModel {
                             GameViewModel(
                                 saveCoordinator =
-                                    container.gameSaveCoordinator
+                                    container.gameSaveCoordinator,
+                                restoreOnStartup = true
                             )
                         }
 
-                    AppNavigation(
-                        gameViewModel = gameViewModel,
-                        boardsViewModel = boardsViewModel
-                    )
+                    val startupState by gameViewModel
+                        .startupState
+                        .collectAsStateWithLifecycle()
+
+                    when (startupState) {
+                        GameStartupState.Ready -> {
+                            AppNavigation(
+                                gameViewModel = gameViewModel,
+                                boardsViewModel = boardsViewModel
+                            )
+                        }
+
+                        else -> {
+                            GameStartupScreen(
+                                state = startupState,
+                                onRetry = gameViewModel::retryStartup,
+                                onDiscard = gameViewModel::discardSavedGame
+                            )
+                        }
+                    }
                 }
             }
         }

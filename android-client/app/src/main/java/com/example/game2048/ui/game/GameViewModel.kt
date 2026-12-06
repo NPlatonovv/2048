@@ -16,10 +16,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 class GameViewModel(
     private val engine: GameEngine = GameEngine(),
-    private val saveCoordinator: GameSaveCoordinator? = null
+    private val saveCoordinator: GameSaveCoordinator? = null,
+    restoreOnStartup: Boolean = false
 ) : ViewModel() {
 
     private val bestScores =
@@ -30,13 +32,24 @@ class GameViewModel(
 
     val uiState = _uiState.asStateFlow()
 
+    private val _startupState = MutableStateFlow<GameStartupState>(
+        if (restoreOnStartup) {
+            GameStartupState.Loading
+        } else {
+            GameStartupState.Ready
+        }
+    )
+
+    val startupState = _startupState.asStateFlow()
+
     init {
         if (saveCoordinator != null) {
             viewModelScope.launch {
-
                 saveCoordinator.lastError.collect { error ->
-
-                    if (error != null) {
+                    if (
+                        error != null &&
+                        _startupState.value == GameStartupState.Ready
+                    ) {
                         _uiState.update {
                             it.copy(
                                 errorMessage =
@@ -47,11 +60,23 @@ class GameViewModel(
                 }
             }
         }
+
+        if (restoreOnStartup) {
+            requireNotNull(saveCoordinator) {
+                "Save coordinator is required for startup restoration"
+            }
+
+            loadSavedGame()
+        }
     }
 
     fun startNewGame(
         board: PlayableBoard
     ) {
+        if (_startupState.value != GameStartupState.Ready) {
+            return
+        }
+
         engine.startNewGame(
             board.definition
         )
@@ -288,6 +313,72 @@ class GameViewModel(
                 it.copy(
                     errorMessage =
                         "Unable to save game progress."
+                )
+            }
+        }
+    }
+
+    private fun loadSavedGame() {
+        val coordinator = requireNotNull(saveCoordinator)
+
+        _startupState.value = GameStartupState.Loading
+
+        viewModelScope.launch {
+            try {
+                val savedGame = coordinator.load()
+
+                if (savedGame != null) {
+                    restoreGame(
+                        board = savedGame.board,
+                        state = savedGame.currentState,
+                        previousState = savedGame.previousState
+                    )
+                }
+
+                _startupState.value = GameStartupState.Ready
+
+            } catch (exception: CancellationException) {
+                throw exception
+
+            } catch (_: Exception) {
+                _startupState.value = GameStartupState.Error(
+                    message = "Unable to restore the saved game."
+                )
+            }
+        }
+    }
+
+    fun retryStartup() {
+        if (_startupState.value !is GameStartupState.Error) {
+            return
+        }
+
+        loadSavedGame()
+    }
+
+    fun discardSavedGame() {
+        if (_startupState.value !is GameStartupState.Error) {
+            return
+        }
+
+        val coordinator = requireNotNull(saveCoordinator)
+
+        _startupState.value = GameStartupState.Loading
+
+        viewModelScope.launch {
+            try {
+                coordinator.clearAndAwait()
+
+                _uiState.value = GameUiState()
+
+                _startupState.value = GameStartupState.Ready
+
+            } catch (exception: CancellationException) {
+                throw exception
+
+            } catch (_: Exception) {
+                _startupState.value = GameStartupState.Error(
+                    message = "Unable to delete the saved game."
                 )
             }
         }

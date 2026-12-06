@@ -109,4 +109,18 @@ class GameSaveCoordinator(
             handle.dispose()
         }
     }
+
+    suspend fun load(): SavedGame? {
+        awaitIdle()
+        return repository.load()
+    }
+
+    suspend fun clearAndAwait() {
+        clear()
+        awaitIdle()
+
+        lastError.value?.let {
+            throw it
+        }
+    }
 }

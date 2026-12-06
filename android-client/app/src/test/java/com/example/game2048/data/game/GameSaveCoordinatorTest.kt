@@ -238,4 +238,65 @@ class GameSaveCoordinatorTest {
             job.cancelAndJoin()
         }
     }
+
+    @Test
+    fun shouldLoadLatestPendingSave() =
+        withCoordinator { coordinator, _ ->
+
+            coordinator.save(createGame(4L))
+            coordinator.save(createGame(12L))
+
+            val loaded = coordinator.load()
+
+            assertEquals(
+                12L,
+                loaded?.currentState?.score
+            )
+        }
+
+    @Test
+    fun shouldReturnNullAfterPendingClear() =
+        withCoordinator { coordinator, _ ->
+
+            coordinator.save(createGame(4L))
+            coordinator.clear()
+
+            assertNull(
+                coordinator.load()
+            )
+        }
+
+    @Test
+    fun shouldWaitForDiscardCompletion() =
+        withCoordinator { coordinator, repository ->
+
+            coordinator.save(createGame(4L))
+
+            coordinator.clearAndAwait()
+
+            assertNull(
+                repository.savedGame
+            )
+
+            assertEquals(
+                1,
+                repository.clearCount
+            )
+        }
+
+    @Test
+    fun shouldLoadGameAfterClearAndNewSave() =
+        withCoordinator { coordinator, _ ->
+
+            coordinator.save(createGame(4L))
+            coordinator.clear()
+            coordinator.save(createGame(128L))
+
+            val loaded = coordinator.load()
+
+            assertEquals(
+                128L,
+                loaded?.currentState?.score
+            )
+        }
 }
