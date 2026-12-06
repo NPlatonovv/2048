@@ -8,6 +8,7 @@ import com.example.game2048.MainActivity
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import androidx.compose.ui.test.*
 
 @RunWith(AndroidJUnit4::class)
 class MainActivitySmokeTest {
@@ -25,6 +26,37 @@ class MainActivitySmokeTest {
 
         composeTestRule
             .onNodeWithText("Boards")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun shouldOpenSettingsAndReturnToMainMenu() {
+
+        composeTestRule.waitUntil(
+            timeoutMillis = 10000L
+        ) {
+
+            composeTestRule
+                .onAllNodesWithText("Settings")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+        composeTestRule
+            .onNodeWithText("Settings")
+            .assertIsEnabled()
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("Theme")
+            .assertIsDisplayed()
+
+        composeTestRule
+            .onNodeWithText("Back")
+            .performClick()
+
+        composeTestRule
+            .onNodeWithText("New Game")
             .assertIsDisplayed()
     }
 }

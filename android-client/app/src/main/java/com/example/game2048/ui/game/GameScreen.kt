@@ -51,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.example.game2048.ui.game.animation.MoveAnimation
 import androidx.compose.ui.platform.testTag
+import com.example.game2048.ui.theme.LocalGameDarkTheme
 
 @Composable
 fun GameScreen(
@@ -94,7 +95,9 @@ fun GameScreen(
         return
     }
 
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme =
+        LocalGameDarkTheme.current
+            ?: isSystemInDarkTheme()
 
     val animation = uiState.animation
 

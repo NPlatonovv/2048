@@ -6,9 +6,12 @@ import com.example.game2048.data.game.GameSaveCoordinator
 import com.example.game2048.data.game.RoomLocalRecordRepository
 import com.example.game2048.data.game.RoomSavedGameRepository
 import com.example.game2048.data.local.GameDatabase
+import com.example.game2048.data.settings.DataStoreSettingsRepository
+import com.example.game2048.data.settings.settingsDataStore
 import com.example.game2048.domain.board.BoardRepository
 import com.example.game2048.domain.game.LocalRecordRepository
 import com.example.game2048.domain.game.SavedGameRepository
+import com.example.game2048.domain.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,6 +56,13 @@ class AppContainer(
             repository = savedGameRepository,
             scope = applicationScope,
             recordRepository = localRecordRepository
+        )
+    }
+
+    val settingsRepository: SettingsRepository by lazy {
+        DataStoreSettingsRepository(
+            dataStore =
+                applicationContext.settingsDataStore
         )
     }
 }

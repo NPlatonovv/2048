@@ -30,12 +30,15 @@ import com.example.game2048.ui.game.GameScreen
 import com.example.game2048.ui.game.GameViewModel
 import com.example.game2048.ui.game.dialogs.ReplaceGameConfirmationDialog
 import com.example.game2048.ui.menu.MainMenuScreen
+import com.example.game2048.ui.settings.SettingsScreen
+import com.example.game2048.ui.settings.SettingsViewModel
 
 @Composable
 fun AppNavigation(
     modifier: Modifier = Modifier,
     gameViewModel: GameViewModel = viewModel(),
-    boardsViewModel: BoardsViewModel = viewModel()
+    boardsViewModel: BoardsViewModel = viewModel(),
+    settingsViewModel: SettingsViewModel? = null
 ) {
     val navController = rememberNavController()
 
@@ -91,7 +94,17 @@ fun AppNavigation(
                     }
                 },
                 onLeaderboard = null,
-                onSettings = null
+                onSettings = if (settingsViewModel != null) {
+                    {
+                        navController.navigate(
+                            Screen.SETTINGS.route
+                        ) {
+                            launchSingleTop = true
+                        }
+                    }
+                } else {
+                    null
+                }
             )
         }
 
@@ -331,6 +344,29 @@ fun AppNavigation(
                 onBack = {
                     navController.popBackStack()
                 }
+            )
+        }
+
+        composable(Screen.SETTINGS.route) {
+
+            val settingsVm = requireNotNull(
+                settingsViewModel
+            )
+
+            val settingsUiState by settingsVm.uiState
+                .collectAsStateWithLifecycle()
+
+            SettingsScreen(
+                uiState = settingsUiState,
+                onThemeModeChanged =
+                    settingsVm::setThemeMode,
+                onBack = {
+                    navController.popBackStack()
+                },
+                onRetry =
+                    settingsVm::retryLoading,
+                onDismissError =
+                    settingsVm::dismissError
             )
         }
     }
