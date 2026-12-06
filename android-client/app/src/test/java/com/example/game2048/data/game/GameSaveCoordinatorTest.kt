@@ -299,4 +299,121 @@ class GameSaveCoordinatorTest {
                 loaded?.currentState?.score
             )
         }
+
+    @Test
+    fun shouldHandleRepeatedClearCommands() =
+        withCoordinator { coordinator, repository ->
+
+            coordinator.save(createGame(128L))
+
+            coordinator.clear()
+            coordinator.clear()
+            coordinator.clear()
+
+            coordinator.awaitIdle()
+
+            assertNull(repository.savedGame)
+
+            assertEquals(
+                3,
+                repository.clearCount
+            )
+
+            assertNull(
+                coordinator.lastError.value
+            )
+        }
+
+    @Test
+    fun shouldPreserveNewestGameAfterRepeatedReplacement() =
+        withCoordinator { coordinator, repository ->
+
+            repeat(20) { index ->
+
+                coordinator.save(
+                    createGame(
+                        index.toLong() * 4L
+                    )
+                )
+
+                coordinator.clear()
+            }
+
+            coordinator.save(
+                createGame(2048L)
+            )
+
+            coordinator.awaitIdle()
+
+            assertEquals(
+                2048L,
+                repository.savedGame
+                    ?.currentState?.score
+            )
+
+            assertEquals(
+                20,
+                repository.clearCount
+            )
+
+            assertEquals(
+                21,
+                repository.saveCount
+            )
+        }
+
+    @Test
+    fun shouldNotModifyGameDuringRepeatedLoading() =
+        withCoordinator { coordinator, repository ->
+
+            coordinator.save(
+                createGame(128L)
+            )
+
+            repeat(10) {
+
+                val game = coordinator.load()
+
+                assertEquals(
+                    128L,
+                    game?.currentState?.score
+                )
+            }
+
+            assertEquals(
+                1,
+                repository.saveCount
+            )
+
+            assertEquals(
+                0,
+                repository.clearCount
+            )
+        }
+
+    @Test
+    fun shouldAllowSavingLowerCurrentScoreAfterUndo() =
+        withCoordinator { coordinator, repository ->
+
+            coordinator.save(createGame(128L))
+            coordinator.save(createGame(256L))
+            coordinator.save(createGame(128L))
+
+            coordinator.awaitIdle()
+
+            assertEquals(
+                128L,
+                repository.savedGame
+                    ?.currentState?.score
+            )
+
+            assertEquals(
+                listOf(
+                    "SAVE:128",
+                    "SAVE:256",
+                    "SAVE:128"
+                ),
+                repository.operations
+            )
+        }
 }
