@@ -1,6 +1,7 @@
 package com.example.game2048.server.repository;
 
 import java.util.List;
+import java.util.Collection;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -17,4 +18,5 @@ public interface BoardCellRepository
     long countById_BoardId(
             String boardId
     );
+    List<BoardCell> findAllById_BoardIdIn(Collection<String> boardIds);
 }
