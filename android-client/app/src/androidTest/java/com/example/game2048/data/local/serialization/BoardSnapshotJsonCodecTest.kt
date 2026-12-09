@@ -134,6 +134,17 @@ class BoardSnapshotJsonCodecTest {
         }
     }
 
+    @Test
+    fun shouldRestoreMaximumSquareBoard() {
+        val cells = buildSet {
+            for (x in 0..8) for (y in 0..8) add(CellPosition(x, y))
+        }
+        val original = BoardSnapshot.from(CustomBoard.createDraft("Maximum Square", GridType.SQUARE, cells))
+        val restored = BoardSnapshotJsonCodec.decode(BoardSnapshotJsonCodec.encode(original))
+        assertSnapshotsEqual(original, restored)
+        assertEquals(81, restored.cellCount)
+    }
+
     private fun createJson(): JSONObject {
 
         return JSONObject(

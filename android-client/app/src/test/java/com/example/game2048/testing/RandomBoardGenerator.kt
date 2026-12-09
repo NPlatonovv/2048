@@ -19,7 +19,7 @@ class RandomBoardGenerator(
         require(
             cellCount in
                     CustomBoardValidator.MIN_CELLS..
-                    CustomBoardValidator.MAX_CELLS
+                    CustomBoardValidator.maxCells(gridType)
         ) {
             "Invalid cell count"
         }

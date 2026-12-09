@@ -5,5 +5,6 @@ enum class BoardValidationError {
     NAME_TOO_LONG,
     TOO_FEW_CELLS,
     TOO_MANY_CELLS,
+    INVALID_CELL_POSITION,
     DISCONNECTED_CELLS
 }

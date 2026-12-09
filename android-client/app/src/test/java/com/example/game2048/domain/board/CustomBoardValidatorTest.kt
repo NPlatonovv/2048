@@ -159,9 +159,9 @@ class CustomBoardValidatorTest {
         val result = CustomBoardValidator.validate(
             name = "Maximum Board",
             gridType = GridType.SQUARE,
-            cells = createSquareLine(
-                CustomBoardValidator.MAX_CELLS
-            )
+            cells = buildSet {
+                for (x in 0..8) for (y in 0..8) add(CellPosition(x, y))
+            }
         )
 
         assertTrue(result.isValid)
@@ -172,9 +172,10 @@ class CustomBoardValidatorTest {
         val result = CustomBoardValidator.validate(
             name = "Large Board",
             gridType = GridType.SQUARE,
-            cells = createSquareLine(
-                CustomBoardValidator.MAX_CELLS + 1
-            )
+            cells = buildSet {
+                for (x in 0..8) for (y in 0..8) add(CellPosition(x, y))
+                add(CellPosition(9, 0))
+            }
         )
 
         assertFalse(result.isValid)
@@ -272,7 +273,7 @@ class CustomBoardValidatorTest {
     @Test
     fun shouldRejectDisconnectedHexagonalBoard() {
         val cells = BoardFactory.hexagonal(1).cells +
-                CellPosition(10, 10)
+                CellPosition(4, 0)
 
         val result = CustomBoardValidator.validate(
             name = "Disconnected Hexagonal Board",
@@ -290,7 +291,7 @@ class CustomBoardValidatorTest {
     @Test
     fun shouldUseCorrectHexagonalAdjacency() {
         val cells = (0 until 7).map {
-            CellPosition(it, -it)
+            CellPosition(it - 3, 3 - it)
         }.toSet()
 
         val hexagonalResult =
@@ -328,6 +329,31 @@ class CustomBoardValidatorTest {
             ),
             result.errors
         )
+    }
+
+    @Test
+    fun shouldAcceptMaximumHexagonalBoard() {
+        val cells = buildSet {
+            for (x in -4..4) for (y in -4..4) {
+                if (kotlin.math.abs(x + y) <= 4) add(CellPosition(x, y))
+            }
+        }
+        assertEquals(61, cells.size)
+        assertTrue(CustomBoardValidator.validate("Hex", GridType.HEXAGONAL, cells).isValid)
+        val invalid = CustomBoardValidator.validate("Hex", GridType.HEXAGONAL, cells + CellPosition(5, 0))
+        assertTrue(BoardValidationError.TOO_MANY_CELLS in invalid.errors)
+    }
+
+    @Test
+    fun shouldRejectOutOfBoundsPositions() {
+        for (position in listOf(CellPosition(-1, 0), CellPosition(9, 0))) {
+            assertFalse(CustomBoardValidator.isValidCellPosition(GridType.SQUARE, position))
+        }
+        for (position in listOf(CellPosition(5, 0), CellPosition(-5, 0), CellPosition(4, 4), CellPosition(-4, -4))) {
+            assertFalse(CustomBoardValidator.isValidCellPosition(GridType.HEXAGONAL, position))
+        }
+        val result = CustomBoardValidator.validate("Square", GridType.SQUARE, createSquareLine(10))
+        assertTrue(BoardValidationError.INVALID_CELL_POSITION in result.errors)
     }
 
     private fun createSquareLine(

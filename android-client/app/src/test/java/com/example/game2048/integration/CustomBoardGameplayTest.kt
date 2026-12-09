@@ -26,8 +26,6 @@ class CustomBoardGameplayTest {
 
         private const val MIN_CELLS = 7
 
-        private const val MAX_CELLS = 61
-
         private const val SIMULATION_STEPS = 200
 
         private const val GAMES_PER_SIZE = 3
@@ -335,7 +333,7 @@ class CustomBoardGameplayTest {
             Random(RANDOM_SEED)
         )
 
-        for (cellCount in MIN_CELLS..MAX_CELLS) {
+        for (cellCount in MIN_CELLS..CustomBoardValidator.maxCells(gridType)) {
 
             val board = generator.generate(
                 gridType,
@@ -380,7 +378,7 @@ class CustomBoardGameplayTest {
             Random(RANDOM_SEED)
         )
 
-        for (cellCount in MIN_CELLS..MAX_CELLS) {
+        for (cellCount in MIN_CELLS..CustomBoardValidator.maxCells(gridType)) {
 
             repeat(GAMES_PER_SIZE) { gameIndex ->
 

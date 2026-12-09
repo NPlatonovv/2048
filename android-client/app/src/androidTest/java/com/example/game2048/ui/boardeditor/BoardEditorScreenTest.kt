@@ -48,7 +48,7 @@ class BoardEditorScreenTest {
             .assertExists()
 
         composeTestRule
-            .onNodeWithText("16 / 61")
+            .onNodeWithText("16 / 81")
             .assertExists()
     }
 

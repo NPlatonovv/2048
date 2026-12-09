@@ -95,12 +95,13 @@ class BoardEditorUiStateTest {
             }.toSet()
         )
 
-        assertTrue(state.isShapeValid)
+        assertFalse(state.isShapeValid)
         assertFalse(state.canSave)
+        assertTrue(BoardValidationError.INVALID_CELL_POSITION in state.shapeErrors)
     }
 
     @Test
-    fun shouldRejectTooManyCells() {
+    fun shouldAllowMaximumSquareBoard() {
         val state = BoardEditorUiState(
             name = "My Board",
             selectedCells =
@@ -108,12 +109,21 @@ class BoardEditorUiStateTest {
         )
 
         assertEquals(81, state.cellCount)
-        assertFalse(state.canSave)
+        assertEquals(81, state.maxCells)
+        assertTrue(state.canSave)
+        assertTrue(state.isShapeValid)
+    }
 
-        assertTrue(
-            BoardValidationError.TOO_MANY_CELLS
-                    in state.shapeErrors
+    @Test
+    fun shouldAllowMaximumHexagonalBoard() {
+        val state = BoardEditorUiState(
+            name = "My Board",
+            gridType = GridType.HEXAGONAL,
+            selectedCells = EditorGrid.availableCells(GridType.HEXAGONAL)
         )
+        assertEquals(61, state.maxCells)
+        assertEquals(61, state.cellCount)
+        assertTrue(state.canSave)
     }
 
     @Test

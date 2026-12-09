@@ -3,6 +3,7 @@ package com.example.game2048.data.local.serialization
 import com.example.game2048.core.BoardDefinition
 import com.example.game2048.core.GridType
 import com.example.game2048.domain.board.BoardSnapshot
+import com.example.game2048.domain.board.CustomBoardValidator
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -83,9 +84,13 @@ object BoardSnapshotJsonCodec {
         )
 
         require(
-            cells.size in 7..61
+            CustomBoardValidator.isValidCellCount(gridType, cells.size)
         ) {
             "Invalid board cell count"
+        }
+
+        require(CustomBoardValidator.hasValidCellPositions(gridType, cells)) {
+            "Invalid board cell positions"
         }
 
         return BoardSnapshot(

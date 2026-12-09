@@ -80,7 +80,7 @@ class BoardGeometryValidatorTest {
         assertDoesNotThrow(
                 () -> validator.validate(
                         gridType,
-                        createLine(7)
+                        gridType == GridType.SQUARE ? createLine(7) : createHexagon(1)
                 )
         );
     }
@@ -94,7 +94,7 @@ class BoardGeometryValidatorTest {
         assertDoesNotThrow(
                 () -> validator.validate(
                         gridType,
-                        createLine(61)
+                        gridType == GridType.SQUARE ? createSquare(9) : createHexagon(4)
                 )
         );
     }
@@ -126,10 +126,9 @@ class BoardGeometryValidatorTest {
     @Test
     void shouldRejectTooManyCells() {
 
-        assertRejected(
-                GridType.SQUARE,
-                createLine(62)
-        );
+        List<CellRequest> cells = createSquare(9);
+        cells.add(new CellRequest(9, 0));
+        assertRejected(GridType.SQUARE, cells);
     }
 
     @ParameterizedTest
@@ -139,7 +138,7 @@ class BoardGeometryValidatorTest {
     ) {
 
         List<CellRequest> cells =
-                new ArrayList<>(createLine(7));
+                new ArrayList<>(gridType == GridType.SQUARE ? createLine(7) : createHexagon(1));
 
         cells.add(new CellRequest(0, 0));
 
@@ -153,9 +152,9 @@ class BoardGeometryValidatorTest {
     ) {
 
         List<CellRequest> cells =
-                new ArrayList<>(createLine(7));
+                new ArrayList<>(gridType == GridType.SQUARE ? createLine(7) : createHexagon(1));
 
-        cells.add(new CellRequest(20, 20));
+        cells.add(gridType == GridType.SQUARE ? new CellRequest(8, 8) : new CellRequest(4, 0));
 
         assertRejected(gridType, cells);
     }
@@ -186,7 +185,7 @@ class BoardGeometryValidatorTest {
         for (int i = 0; i < 7; i++) {
 
             cells.add(
-                    new CellRequest(i, -i)
+                    new CellRequest(i - 3, 3 - i)
             );
         }
 
@@ -203,12 +202,9 @@ class BoardGeometryValidatorTest {
 
         List<CellRequest> cells = new ArrayList<>();
 
-        for (int i = 0; i < 7; i++) {
-
-            cells.add(
-                    new CellRequest(i, i)
-            );
-        }
+        cells.addAll(List.of(new CellRequest(-2, -2), new CellRequest(-1, -1),
+                new CellRequest(0, 0), new CellRequest(1, 1), new CellRequest(2, 2),
+                new CellRequest(-2, -1), new CellRequest(-1, -2)));
 
         assertRejected(
                 GridType.HEXAGONAL,
@@ -288,8 +284,8 @@ class BoardGeometryValidatorTest {
                 .stream()
                 .map(cell ->
                         new CellRequest(
-                                cell.x() - 10,
-                                cell.y() + 10
+                                cell.x() + 6,
+                                cell.y() + 6
                         )
                 )
                 .toList();
@@ -300,6 +296,28 @@ class BoardGeometryValidatorTest {
                         cells
                 )
         );
+    }
+
+    @Test
+    void shouldRejectTooManyHexagonalCells() {
+        List<CellRequest> cells = createHexagon(4);
+        cells.add(new CellRequest(0, 0));
+        assertRejected(GridType.HEXAGONAL, cells);
+    }
+
+    @Test
+    void shouldRejectPositionsOutsideEditor() {
+        for (CellRequest position : List.of(new CellRequest(-1, 0), new CellRequest(9, 0))) {
+            List<CellRequest> cells = createSquare(3);
+            cells.add(position);
+            assertRejected(GridType.SQUARE, cells);
+        }
+        for (CellRequest position : List.of(new CellRequest(5, 0), new CellRequest(-5, 0),
+                new CellRequest(4, 4), new CellRequest(-4, -4))) {
+            List<CellRequest> cells = createHexagon(1);
+            cells.add(position);
+            assertRejected(GridType.HEXAGONAL, cells);
+        }
     }
 
     private void assertRejected(

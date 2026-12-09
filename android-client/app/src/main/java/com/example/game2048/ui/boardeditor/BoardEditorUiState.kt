@@ -28,6 +28,9 @@ data class BoardEditorUiState(
     val availableCells: Set<CellPosition>
         get() = EditorGrid.availableCells(gridType)
 
+    val maxCells: Int
+        get() = CustomBoardValidator.maxCells(gridType)
+
     val cellCount: Int
         get() = selectedCells.size
 

@@ -363,7 +363,7 @@ class AppNavigationTest {
             )
 
         composeTestRule
-            .onNodeWithText("16 / 61")
+            .onNodeWithText("16 / 81")
             .assertExists()
 
         composeTestRule

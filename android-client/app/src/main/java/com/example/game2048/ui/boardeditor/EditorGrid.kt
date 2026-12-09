@@ -2,13 +2,14 @@ package com.example.game2048.ui.boardeditor
 
 import com.example.game2048.core.CellPosition
 import com.example.game2048.core.GridType
+import com.example.game2048.domain.board.CustomBoardValidator
 import kotlin.math.abs
 
 object EditorGrid {
 
-    const val SQUARE_SIZE = 9
+    const val SQUARE_SIZE = CustomBoardValidator.SQUARE_SIZE
 
-    const val HEXAGONAL_RADIUS = 4
+    const val HEXAGONAL_RADIUS = CustomBoardValidator.HEXAGONAL_RADIUS
 
     const val INITIAL_HEXAGONAL_RADIUS = 2
 

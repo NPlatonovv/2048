@@ -741,6 +741,24 @@ class LocalPersistenceIntegrationTest {
         )
     }
 
+    @Test
+    fun shouldRestoreMaximumSquareBoardGame() = runBlocking {
+        val initial = requireNotNull(storage)
+        val cells = buildSet {
+            for (x in 0..8) for (y in 0..8) add(CellPosition(x, y))
+        }
+        val board = CustomBoard.createDraft("Maximum Square", GridType.SQUARE, cells)
+        initial.boards.createDraft(board)
+        val game = createSavedGame(board)
+        initial.coordinator.save(game)
+
+        val restored = reopenStorage()
+        val restoredBoard = requireNotNull(restored.boards.findById(board.id))
+        assertEquals(81, restoredBoard.cellCount)
+        assertEquals(cells, restoredBoard.definition.cells)
+        assertGamesEqual(game, requireNotNull(restored.coordinator.load()))
+    }
+
     private suspend fun reopenStorage(): TestStorage {
 
         val previous = requireNotNull(storage)

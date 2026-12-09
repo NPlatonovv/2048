@@ -221,12 +221,12 @@ fun BoardEditorScreen(
 
                 Text(
                     text = "${uiState.cellCount} / " +
-                            CustomBoardValidator.MAX_CELLS,
+                            uiState.maxCells,
                     style =
                         MaterialTheme.typography.titleMedium,
                     color = if (
                         uiState.cellCount >
-                        CustomBoardValidator.MAX_CELLS
+                        uiState.maxCells
                     ) {
                         MaterialTheme.colorScheme.error
                     } else {
@@ -445,7 +445,7 @@ private fun ValidationMessages(
 
         for (error in errors) {
             Text(
-                text = validationErrorMessage(error),
+                text = validationErrorMessage(error, uiState.maxCells),
                 style =
                     MaterialTheme.typography.bodySmall,
                 color =
@@ -456,7 +456,8 @@ private fun ValidationMessages(
 }
 
 private fun validationErrorMessage(
-    error: BoardValidationError
+    error: BoardValidationError,
+    maxCells: Int
 ): String {
     return when (error) {
         BoardValidationError.EMPTY_NAME ->
@@ -470,8 +471,11 @@ private fun validationErrorMessage(
                     "cells required."
 
         BoardValidationError.TOO_MANY_CELLS ->
-            "Maximum ${CustomBoardValidator.MAX_CELLS} " +
+            "Maximum ${maxCells} " +
                     "cells allowed."
+
+        BoardValidationError.INVALID_CELL_POSITION ->
+            "Cell is outside the editor grid."
 
         BoardValidationError.DISCONNECTED_CELLS ->
             "All cells must be connected."

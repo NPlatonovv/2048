@@ -16,11 +16,20 @@ public class BoardGeometryValidator {
 
     public static final int MIN_CELLS = 7;
 
-    public static final int MAX_CELLS = 61;
+    public static final int SQUARE_SIZE = 9;
 
-    public static final int MIN_COORDINATE = -60;
+    public static final int HEXAGONAL_RADIUS = 4;
 
-    public static final int MAX_COORDINATE = 60;
+    public static final int MAX_SQUARE_CELLS = SQUARE_SIZE * SQUARE_SIZE;
+
+    public static final int MAX_HEXAGONAL_CELLS =
+            1 + 3 * HEXAGONAL_RADIUS * (HEXAGONAL_RADIUS + 1);
+
+    public static final int MAX_CELLS = MAX_SQUARE_CELLS;
+
+    public static final int MIN_COORDINATE = -HEXAGONAL_RADIUS;
+
+    public static final int MAX_COORDINATE = SQUARE_SIZE - 1;
 
     private static final List<Cell> SQUARE_DIRECTIONS =
             List.of(
@@ -40,16 +49,22 @@ public class BoardGeometryValidator {
                     new Cell(-1, 1)
             );
 
+    public int maxCells(GridType gridType) {
+        if (gridType == null) {
+            throw new IllegalArgumentException("Grid type is required");
+        }
+        return switch (gridType) {
+            case SQUARE -> MAX_SQUARE_CELLS;
+            case HEXAGONAL -> MAX_HEXAGONAL_CELLS;
+        };
+    }
+
     public void validate(
             GridType gridType,
             List<CellRequest> cells
     ) {
 
-        if (gridType == null) {
-            throw new IllegalArgumentException(
-                    "Grid type is required"
-            );
-        }
+        int maximumCells = maxCells(gridType);
 
         if (cells == null) {
             throw new IllegalArgumentException(
@@ -59,10 +74,10 @@ public class BoardGeometryValidator {
 
         if (
                 cells.size() < MIN_CELLS
-                        || cells.size() > MAX_CELLS
+                        || cells.size() > maximumCells
         ) {
             throw new IllegalArgumentException(
-                    "Board must contain between 7 and 61 cells"
+                    "Board must contain between " + MIN_CELLS + " and " + maximumCells + " cells"
             );
         }
 
@@ -81,11 +96,10 @@ public class BoardGeometryValidator {
             }
 
             if (
-                    !isValidCoordinate(cell.x())
-                            || !isValidCoordinate(cell.y())
+                    !isValidCellPosition(gridType, cell.x(), cell.y())
             ) {
                 throw new IllegalArgumentException(
-                        "Cell coordinates must be between -60 and 60"
+                        "Cell is outside the editor grid"
                 );
             }
 
@@ -110,10 +124,13 @@ public class BoardGeometryValidator {
         }
     }
 
-    private boolean isValidCoordinate(int value) {
-
-        return value >= MIN_COORDINATE
-                && value <= MAX_COORDINATE;
+    private boolean isValidCellPosition(GridType gridType, int x, int y) {
+        return switch (gridType) {
+            case SQUARE -> x >= 0 && x < SQUARE_SIZE && y >= 0 && y < SQUARE_SIZE;
+            case HEXAGONAL -> x >= -HEXAGONAL_RADIUS && x <= HEXAGONAL_RADIUS
+                    && y >= -HEXAGONAL_RADIUS && y <= HEXAGONAL_RADIUS
+                    && Math.abs(x + y) <= HEXAGONAL_RADIUS;
+        };
     }
 
     private boolean isConnected(

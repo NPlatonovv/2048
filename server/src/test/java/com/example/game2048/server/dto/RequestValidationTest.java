@@ -190,7 +190,7 @@ class RequestValidationTest {
     void shouldRejectTooManyCells() {
 
         assertInvalid(
-                createPublishRequest(createCells(62)),
+                createPublishRequest(createCells(82)),
                 "cells"
         );
     }
@@ -207,7 +207,7 @@ class RequestValidationTest {
     void shouldAcceptMaximumCellCount() {
 
         assertValid(
-                createPublishRequest(createCells(61))
+                createPublishRequest(createCells(81))
         );
     }
 
@@ -243,12 +243,12 @@ class RequestValidationTest {
     void shouldRejectCoordinateOutsideAllowedRange() {
 
         assertInvalid(
-                new CellRequest(61, 0),
+                new CellRequest(9, 0),
                 "x"
         );
 
         assertInvalid(
-                new CellRequest(0, -61),
+                new CellRequest(0, -5),
                 "y"
         );
     }
@@ -257,11 +257,11 @@ class RequestValidationTest {
     void shouldAcceptBoundaryCoordinates() {
 
         assertValid(
-                new CellRequest(-60, 60)
+                new CellRequest(-4, 8)
         );
 
         assertValid(
-                new CellRequest(60, -60)
+                new CellRequest(8, -4)
         );
     }
 
