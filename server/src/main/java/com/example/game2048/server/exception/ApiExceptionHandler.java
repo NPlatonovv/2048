@@ -19,11 +19,29 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.example.game2048.server.security.InvalidGoogleTokenException;
+import com.example.game2048.server.security.GoogleVerificationUnavailableException;
+import com.example.game2048.server.security.AccessTokenUnavailableException;
 import com.example.game2048.server.dto.response.ApiErrorResponse;
 import com.example.game2048.server.dto.response.FieldErrorResponse;
 
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    @ExceptionHandler(InvalidGoogleTokenException.class)
+    public ResponseEntity<Object> invalidGoogleToken(InvalidGoogleTokenException ex, WebRequest request) {
+        return respond(HttpStatus.UNAUTHORIZED, "INVALID_GOOGLE_TOKEN", "Invalid Google ID token", request);
+    }
+
+    @ExceptionHandler(GoogleVerificationUnavailableException.class)
+    public ResponseEntity<Object> googleUnavailable(GoogleVerificationUnavailableException ex, WebRequest request) {
+        return respond(HttpStatus.SERVICE_UNAVAILABLE, "GOOGLE_VERIFICATION_UNAVAILABLE", "Google verification unavailable", request);
+    }
+
+    @ExceptionHandler(AccessTokenUnavailableException.class)
+    public ResponseEntity<Object> accessTokenUnavailable(AccessTokenUnavailableException ex, WebRequest request) {
+        return respond(HttpStatus.SERVICE_UNAVAILABLE, "ACCESS_TOKEN_UNAVAILABLE", "Access token service unavailable", request);
+    }
 
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<Object> invalidRequest(InvalidRequestException ex, WebRequest request) {

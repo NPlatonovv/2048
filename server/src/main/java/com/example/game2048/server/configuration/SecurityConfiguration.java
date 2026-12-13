@@ -43,6 +43,7 @@ public class SecurityConfiguration {
                 .addFilterBefore(new AccessTokenAuthenticationFilter(tokens, errors),
                         AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/google").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/boards/my", "/api/v1/players/me").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/players/me/nickname").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/boards",
