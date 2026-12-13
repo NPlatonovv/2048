@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import java.time.Clock
 import java.time.Duration
 import java.io.IOException
@@ -79,6 +80,40 @@ class SessionManager internal constructor(
         }
     }
 
+    internal suspend fun updateNickname(playerId: UUID, nickname: String) {
+        awaitReady()
+        mutex.withLock {
+            val active = currentSession() ?: return@withLock
+            if (active.playerId != playerId || active.nickname == nickname) return@withLock
+            val updated = AuthSession(active.accessToken, active.expiresAt, active.playerId,
+                normalizeNickname(nickname), active.refreshToken, active.refreshExpiresAt)
+            withContext(NonCancellable) {
+                withContext(Dispatchers.IO) { store.save(updated) }
+                publish(updated)
+            }
+        }
+    }
+
+    internal suspend fun signOut(revoke: suspend (String) -> Unit): Boolean {
+        awaitReady()
+        return mutex.withLock {
+            withContext(NonCancellable) {
+                val token = (state.value as? SessionState.SignedIn)?.session?.refreshToken
+                var revoked = true
+                try {
+                    if (token != null) revoke(token)
+                } catch (_: Exception) {
+                    revoked = false
+                } finally {
+                    expiryJob?.cancel()
+                    expiryJob = null
+                    clearLocked()
+                }
+                revoked
+            }
+        }
+    }
+
     private fun isValid(session: AuthSession) = session.expiresAt.isAfter(clock.instant()) ||
         (session.refreshToken != null && session.refreshExpiresAt?.isAfter(clock.instant()) == true)
 
@@ -91,7 +126,7 @@ class SessionManager internal constructor(
         return mutex.withLock {
             val active = currentSession() ?: throw IOException("Authentication required")
             if (active.playerId != observed.playerId) throw IOException("Account changed")
-            if (accessValid(active) && (!force || active !== observed)) return@withLock active
+            if (accessValid(active) && (!force || active.accessToken != observed.accessToken)) return@withLock active
             val token = active.refreshToken
             if (token == null || active.refreshExpiresAt?.isAfter(clock.instant()) != true) {
                 clearLocked()

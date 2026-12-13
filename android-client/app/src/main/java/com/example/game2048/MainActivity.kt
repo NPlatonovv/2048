@@ -52,7 +52,9 @@ class MainActivity : ComponentActivity() {
                 viewModel {
                     SettingsViewModel(
                         repository =
-                            container.settingsRepository
+                            container.settingsRepository,
+                        sessions = sessionManager,
+                        profile = { container.profileRepository }
                     )
                 }
 

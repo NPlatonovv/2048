@@ -4,93 +4,76 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.GetCredentialException
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.game2048.BuildConfig
-import com.example.game2048.data.auth.AuthRepository
-import com.example.game2048.data.auth.GoogleCredentialProvider
-import com.example.game2048.data.auth.SessionManager
 import com.example.game2048.data.auth.SessionState
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import retrofit2.HttpException
-import java.io.IOException
+import com.example.game2048.data.auth.normalizeNickname
 
 @Composable
-internal fun GoogleSignInCard(sessions: SessionManager, state: SessionState) {
+internal fun GoogleSignInCard(state: SessionState, vm: SettingsViewModel) {
     val activity = LocalContext.current.findActivity()
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val configured = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank() && activity != null
+    val account by vm.account.collectAsStateWithLifecycle()
     val active = (state as? SessionState.SignedIn)?.session
-    LaunchedEffect(active) {
-        if (active != null && !active.expiresAt.isAfter(java.time.Instant.now())) {
-            try {
-                sessions.accessSession(active)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                message = "Session renewal unavailable. Try again when online."
-            }
-        } else if (active != null) {
-            message = null
-        }
+    LaunchedEffect(active?.playerId) {
+        if (active != null) vm.refreshProfile()
     }
-    Button(
-        onClick = {
-            if (!busy && activity != null) {
-                busy = true
-                message = null
-                scope.launch {
-                    try {
-                        val repository = AuthRepository.create()
-                        val idToken = GoogleCredentialProvider().getIdToken(activity, BuildConfig.GOOGLE_WEB_CLIENT_ID)
-                        val session = repository.login(idToken)
-                        sessions.save(session)
-                        message = null
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: GetCredentialCancellationException) {
-                        message = "Sign-in cancelled."
-                    } catch (_: GetCredentialException) {
-                        message = "Google sign-in unavailable. Check your account and OAuth configuration."
-                    } catch (e: HttpException) {
-                        message = when (e.code()) {
-                            401 -> "Google token rejected by server."
-                            503 -> "Server authentication unavailable."
-                            else -> "Server login failed (HTTP ${e.code()})."
-                        }
-                    } catch (_: IOException) {
-                        message = "Cannot reach server. Check connection."
-                    } catch (_: Exception) {
-                        message = "Login failed. Check configuration and server response."
-                    } finally {
-                        busy = false
-                    }
-                }
-            }
-        },
-        enabled = configured && !busy && state is SessionState.SignedOut,
-        modifier = Modifier.fillMaxWidth()
-    ) { Text(when {
-        busy -> "Signing in..."
-        state is SessionState.SignedIn -> "Signed in with Google"
-        else -> "Sign in with Google"
-    }) }
-    if (!configured) Text("Google sign-in is not configured.")
-    message?.let { Text(it) }
+    Button(onClick = { activity?.let(vm::signIn) },
+        enabled = activity != null && BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank() &&
+            !account.busy && state is SessionState.SignedOut,
+        modifier = Modifier.fillMaxWidth()) {
+        Text(if (active != null) "Signed in with Google" else "Sign in with Google")
+    }
+    if (active != null) {
+        OutlinedButton(onClick = vm::refreshProfile, enabled = !account.busy,
+            modifier = Modifier.fillMaxWidth()) { Text("Refresh Profile") }
+        var confirmLogout by remember(active.playerId) { mutableStateOf(false) }
+        OutlinedButton(onClick = { confirmLogout = true }, enabled = activity != null && !account.busy,
+            modifier = Modifier.fillMaxWidth()) { Text("Sign Out") }
+        if (confirmLogout) AlertDialog(onDismissRequest = { confirmLogout = false },
+            title = { Text("Sign out?") },
+            text = { Text("Your local games and boards will be kept.") },
+            confirmButton = { TextButton(onClick = { confirmLogout = false; activity?.let(vm::signOut) }) { Text("Sign Out") } },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancel") } })
+    }
+    if (account.busy) Text("Working...")
+    account.message?.let { message ->
+        Text(message)
+        TextButton(onClick = vm::dismissAccountMessage) { Text("Dismiss") }
+    }
+}
+
+@Composable
+internal fun NicknameButton(state: SessionState, vm: SettingsViewModel?) {
+    val active = (state as? SessionState.SignedIn)?.session
+    val busy = if (vm != null) vm.account.collectAsStateWithLifecycle().value.busy else false
+    var editing by remember(active?.playerId) { mutableStateOf(false) }
+    OutlinedButton(onClick = { editing = true }, enabled = active != null && vm != null && !busy,
+        modifier = Modifier.fillMaxWidth()) { Text("Change Nickname") }
+    if (editing && active != null && vm != null) {
+        var value by remember { mutableStateOf(active.nickname) }
+        val valid = runCatching { normalizeNickname(value) }.isSuccess
+        AlertDialog(onDismissRequest = { editing = false }, title = { Text("Change Nickname") },
+            text = { OutlinedTextField(value = value, onValueChange = { value = it },
+                singleLine = true, label = { Text("Nickname") }, isError = !valid,
+                supportingText = { Text("1–50 characters") }) },
+            confirmButton = { TextButton(onClick = { editing = false; vm.changeNickname(value) },
+                enabled = valid && !busy) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } })
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

@@ -104,4 +104,45 @@ class SessionManagerTest {
             assertNull(manager.currentSession())
         }
     }
+    @Test fun nicknameUpdateKeepsCurrentTokens() {
+        val old = renewable(now.plusSeconds(3600))
+        val store = MemoryStore(old)
+        checkStore(store) { manager ->
+            manager.updateNickname(old.playerId, "New Name")
+            val updated = requireNotNull(manager.currentSession())
+            assertEquals("New Name", updated.nickname)
+            assertEquals(old.accessToken, updated.accessToken)
+            assertEquals(old.refreshToken, updated.refreshToken)
+            assertSame(updated, store.saved)
+        }
+    }
+
+    @Test fun nicknameUpdateIgnoresAnotherPlayer() {
+        val old = renewable(now.plusSeconds(3600))
+        checkStore(MemoryStore(old)) { manager ->
+            manager.updateNickname(UUID.randomUUID(), "Other")
+            assertSame(old, manager.currentSession())
+        }
+    }
+
+    @Test fun logoutUsesLatestRotatedToken() {
+        val old = renewable()
+        val next = renewable(now.plusSeconds(3600), old.playerId, "b".repeat(43))
+        val store = MemoryStore(old)
+        checkStore(store, { next }) { manager ->
+            manager.accessSession(old)
+            assertTrue(manager.signOut { assertEquals(next.refreshToken, it) })
+            assertNull(store.saved)
+            assertNull(manager.currentSession())
+        }
+    }
+
+    @Test fun offlineLogoutStillClearsLocalSession() {
+        val store = MemoryStore(renewable(now.plusSeconds(3600)))
+        checkStore(store) { manager ->
+            assertFalse(manager.signOut { throw IOException("offline") })
+            assertNull(store.saved)
+            assertTrue(manager.state.value is SessionState.SignedOut)
+        }
+    }
 }

@@ -370,7 +370,8 @@ fun AppNavigation(
                 onDismissError =
                     settingsVm::dismissError,
                 enableGoogleSignIn = true,
-                sessionManager = sessionManager
+                sessionManager = sessionManager,
+                accountViewModel = settingsVm
             )
         }
     }

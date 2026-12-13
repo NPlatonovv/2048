@@ -43,7 +43,8 @@ fun SettingsScreen(
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
     enableGoogleSignIn: Boolean = false,
-    sessionManager: SessionManager? = null
+    sessionManager: SessionManager? = null,
+    accountViewModel: SettingsViewModel? = null
 ) {
 
     Box(
@@ -182,7 +183,7 @@ fun SettingsScreen(
                     MaterialTheme.colorScheme.primary
             )
 
-            AccountSettingsCard(enableGoogleSignIn = enableGoogleSignIn, sessionManager = sessionManager)
+            AccountSettingsCard(enableGoogleSignIn = enableGoogleSignIn, sessionManager = sessionManager, accountViewModel = accountViewModel)
         }
     }
 
@@ -259,7 +260,8 @@ private fun ThemeOption(
 private fun AccountSettingsCard(
     modifier: Modifier = Modifier,
     enableGoogleSignIn: Boolean = false,
-    sessionManager: SessionManager? = null
+    sessionManager: SessionManager? = null,
+    accountViewModel: SettingsViewModel? = null
 ) {
     val sessionState = if (sessionManager != null) {
         val state by sessionManager.state.collectAsStateWithLifecycle()
@@ -298,8 +300,8 @@ private fun AccountSettingsCard(
                 Text("Could not restore saved session. Please sign in again.")
             }
 
-            if (enableGoogleSignIn && sessionManager != null) {
-                GoogleSignInCard(sessionManager, sessionState)
+            if (enableGoogleSignIn && accountViewModel != null) {
+                GoogleSignInCard(sessionState, accountViewModel)
             } else {
                 Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
                     Text("Sign in with Google")
@@ -321,16 +323,10 @@ private fun AccountSettingsCard(
                         .onSurfaceVariant
             )
 
-            OutlinedButton(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Change Nickname")
-            }
+            NicknameButton(sessionState, accountViewModel)
 
             Text(
-                text = "Sign in to manage your profile.",
+                text = if (nickname == null) "Sign in to manage your profile." else "Manage your profile and session.",
                 style =
                     MaterialTheme.typography.bodySmall,
                 color =

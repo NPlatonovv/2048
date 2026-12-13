@@ -47,7 +47,7 @@ class AuthRepository internal constructor(private val api: AuthApi) {
             .addInterceptor(SessionAuthorizationInterceptor(validatedBaseUrl().toHttpUrl(), sessions))
             .build()
 
-        private fun validatedBaseUrl(): String {
+        internal fun validatedBaseUrl(): String {
             val url = BuildConfig.API_BASE_URL
             val uri = URI(url)
             require(uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null)
