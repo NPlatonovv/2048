@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
             (application as Game2048Application)
                 .container
 
+        val sessionManager = container.sessionManager
+
         setContent {
 
             val settingsViewModel: SettingsViewModel =
@@ -136,7 +138,8 @@ class MainActivity : ComponentActivity() {
                                     boardsViewModel =
                                         boardsViewModel,
                                     settingsViewModel =
-                                        settingsViewModel
+                                        settingsViewModel,
+                                    sessionManager = sessionManager
                                 )
                             }
 

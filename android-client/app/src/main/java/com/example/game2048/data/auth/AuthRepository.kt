@@ -2,6 +2,7 @@ package com.example.game2048.data.auth
 
 import com.example.game2048.BuildConfig
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.net.URI
@@ -23,24 +24,34 @@ class AuthRepository internal constructor(private val api: AuthApi) {
 
     companion object {
         fun create(): AuthRepository {
-            val url = BuildConfig.API_BASE_URL
-            val uri = URI(url)
-            require(uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null)
-            require(uri.scheme == "https" || (BuildConfig.DEBUG && uri.scheme == "http"))
-            val http = OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .callTimeout(30, TimeUnit.SECONDS)
-                .followRedirects(false)
-                .followSslRedirects(false)
-                .build()
+            val url = validatedBaseUrl()
+            val http = httpBuilder().build()
             val api = Retrofit.Builder()
-                .baseUrl(url.trimEnd('/') + "/")
+                .baseUrl(url)
                 .client(http)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build().create(AuthApi::class.java)
             return AuthRepository(api)
         }
+
+        internal fun authenticatedClient(sessions: SessionManager): OkHttpClient = httpBuilder()
+            .addInterceptor(SessionAuthorizationInterceptor(validatedBaseUrl().toHttpUrl(), sessions::currentSession))
+            .build()
+
+        private fun validatedBaseUrl(): String {
+            val url = BuildConfig.API_BASE_URL
+            val uri = URI(url)
+            require(uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null)
+            require(uri.scheme == "https" || (BuildConfig.DEBUG && uri.scheme == "http"))
+            return url.trimEnd('/') + "/"
+        }
+
+        private fun httpBuilder() = OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .callTimeout(30, TimeUnit.SECONDS)
+                .followRedirects(false)
+                .followSslRedirects(false)
     }
 }
 

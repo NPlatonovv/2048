@@ -24,15 +24,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.game2048.domain.settings.ThemeMode
+import com.example.game2048.data.auth.SessionManager
+import com.example.game2048.data.auth.SessionState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun SettingsScreen(
@@ -42,7 +42,8 @@ fun SettingsScreen(
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
-    enableGoogleSignIn: Boolean = false
+    enableGoogleSignIn: Boolean = false,
+    sessionManager: SessionManager? = null
 ) {
 
     Box(
@@ -181,7 +182,7 @@ fun SettingsScreen(
                     MaterialTheme.colorScheme.primary
             )
 
-            AccountSettingsCard(enableGoogleSignIn = enableGoogleSignIn)
+            AccountSettingsCard(enableGoogleSignIn = enableGoogleSignIn, sessionManager = sessionManager)
         }
     }
 
@@ -257,9 +258,14 @@ private fun ThemeOption(
 @Composable
 private fun AccountSettingsCard(
     modifier: Modifier = Modifier,
-    enableGoogleSignIn: Boolean = false
+    enableGoogleSignIn: Boolean = false,
+    sessionManager: SessionManager? = null
 ) {
-    var nickname by remember { mutableStateOf<String?>(null) }
+    val sessionState = if (sessionManager != null) {
+        val state by sessionManager.state.collectAsStateWithLifecycle()
+        state
+    } else SessionState.SignedOut()
+    val nickname = (sessionState as? SessionState.SignedIn)?.session?.nickname
 
     OutlinedCard(
         modifier = modifier.fillMaxWidth()
@@ -278,14 +284,22 @@ private fun AccountSettingsCard(
             )
 
             Text(
-                text = if (nickname == null) "Not signed in" else "Login verified",
+                text = when (sessionState) {
+                    SessionState.Loading -> "Restoring session..."
+                    is SessionState.SignedIn -> "Signed in"
+                    is SessionState.SignedOut -> "Not signed in"
+                },
                 color =
                     MaterialTheme.colorScheme
                         .onSurfaceVariant
             )
 
-            if (enableGoogleSignIn) {
-                GoogleSignInCard { nickname = it }
+            if (sessionState is SessionState.SignedOut && sessionState.storageError) {
+                Text("Could not restore saved session. Please sign in again.")
+            }
+
+            if (enableGoogleSignIn && sessionManager != null) {
+                GoogleSignInCard(sessionManager, sessionState)
             } else {
                 Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
                     Text("Sign in with Google")

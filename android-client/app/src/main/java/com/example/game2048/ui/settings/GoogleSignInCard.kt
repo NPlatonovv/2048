@@ -19,13 +19,15 @@ import androidx.credentials.exceptions.GetCredentialException
 import com.example.game2048.BuildConfig
 import com.example.game2048.data.auth.AuthRepository
 import com.example.game2048.data.auth.GoogleCredentialProvider
+import com.example.game2048.data.auth.SessionManager
+import com.example.game2048.data.auth.SessionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 
 @Composable
-internal fun GoogleSignInCard(onNickname: (String?) -> Unit) {
+internal fun GoogleSignInCard(sessions: SessionManager, state: SessionState) {
     val activity = LocalContext.current.findActivity()
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -36,14 +38,13 @@ internal fun GoogleSignInCard(onNickname: (String?) -> Unit) {
             if (!busy && activity != null) {
                 busy = true
                 message = null
-                onNickname(null)
                 scope.launch {
                     try {
                         val repository = AuthRepository.create()
                         val idToken = GoogleCredentialProvider().getIdToken(activity, BuildConfig.GOOGLE_WEB_CLIENT_ID)
                         val session = repository.login(idToken)
-                        onNickname(session.nickname)
-                        message = "Server login successful. Session storage comes next."
+                        sessions.save(session)
+                        message = null
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: GetCredentialCancellationException) {
@@ -66,9 +67,13 @@ internal fun GoogleSignInCard(onNickname: (String?) -> Unit) {
                 }
             }
         },
-        enabled = configured && !busy,
+        enabled = configured && !busy && state is SessionState.SignedOut,
         modifier = Modifier.fillMaxWidth()
-    ) { Text(if (busy) "Signing in..." else "Sign in with Google") }
+    ) { Text(when {
+        busy -> "Signing in..."
+        state is SessionState.SignedIn -> "Signed in with Google"
+        else -> "Sign in with Google"
+    }) }
     if (!configured) Text("Google sign-in is not configured.")
     message?.let { Text(it) }
 }

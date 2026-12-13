@@ -30,6 +30,7 @@ import com.example.game2048.ui.game.GameScreen
 import com.example.game2048.ui.game.GameViewModel
 import com.example.game2048.ui.game.dialogs.ReplaceGameConfirmationDialog
 import com.example.game2048.ui.menu.MainMenuScreen
+import com.example.game2048.data.auth.SessionManager
 import com.example.game2048.ui.settings.SettingsScreen
 import com.example.game2048.ui.settings.SettingsViewModel
 
@@ -38,7 +39,8 @@ fun AppNavigation(
     modifier: Modifier = Modifier,
     gameViewModel: GameViewModel = viewModel(),
     boardsViewModel: BoardsViewModel = viewModel(),
-    settingsViewModel: SettingsViewModel? = null
+    settingsViewModel: SettingsViewModel? = null,
+    sessionManager: SessionManager? = null
 ) {
     val navController = rememberNavController()
 
@@ -367,7 +369,8 @@ fun AppNavigation(
                     settingsVm::retryLoading,
                 onDismissError =
                     settingsVm::dismissError,
-                enableGoogleSignIn = true
+                enableGoogleSignIn = true,
+                sessionManager = sessionManager
             )
         }
     }

@@ -1,6 +1,9 @@
 package com.example.game2048.di
 
 import android.content.Context
+import com.example.game2048.data.auth.AuthRepository
+import com.example.game2048.data.auth.EncryptedSessionStore
+import com.example.game2048.data.auth.SessionManager
 import com.example.game2048.data.board.RoomBoardRepository
 import com.example.game2048.data.game.GameSaveCoordinator
 import com.example.game2048.data.game.RoomLocalRecordRepository
@@ -26,6 +29,14 @@ class AppContainer(
     private val applicationScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default
     )
+
+    val sessionManager: SessionManager by lazy {
+        SessionManager(EncryptedSessionStore(applicationContext), applicationScope)
+    }
+
+    val authenticatedHttpClient by lazy {
+        AuthRepository.authenticatedClient(sessionManager)
+    }
 
     val database: GameDatabase by lazy {
         GameDatabase.getInstance(
