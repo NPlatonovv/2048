@@ -2,10 +2,8 @@ spring:
   application:
     name: game2048-server
 
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/game2048}
-    username: ${DB_USERNAME:game2048_user}
-    password: ${DB_PASSWORD}
+  profiles:
+    default: dev
 
   jpa:
     open-in-view: false
@@ -31,6 +29,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  address: ${SERVER_ADDRESS:127.0.0.1}
 
 management:
   endpoints:
@@ -41,3 +40,9 @@ management:
   endpoint:
     health:
       show-details: never
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: "OFF"
