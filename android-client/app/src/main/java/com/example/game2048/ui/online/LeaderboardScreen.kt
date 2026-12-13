@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,7 +65,7 @@ fun LeaderboardScreen(boards: List<PlayableBoard>, initialId: String?, viewer: U
         }
         Box {
             OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(boards.firstOrNull { it.id == selected }?.title ?: "Community board")
+                Text(boards.firstOrNull { it.id == selected }?.title ?: "Community board", maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 boards.distinctBy { it.id }.forEach { board ->
@@ -88,7 +89,7 @@ fun LeaderboardScreen(boards: List<PlayableBoard>, initialId: String?, viewer: U
                     OutlinedCard(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("#${entry.position}")
-                            Text(entry.nickname, Modifier.weight(1f))
+                            Text(entry.nickname, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(entry.bestScore.toString())
                         }
                     }

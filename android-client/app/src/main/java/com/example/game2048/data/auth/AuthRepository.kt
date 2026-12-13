@@ -22,7 +22,12 @@ class AuthSession(
 }
 
 class AuthRepository internal constructor(private val api: AuthApi) {
-    suspend fun login(idToken: String): AuthSession = parseAuthResponse(api.login(GoogleLoginRequest(idToken)))
+    suspend fun challenge(): String = requireNotNull(api.challenge().nonce).also {
+        require(it.matches(Regex("[A-Za-z0-9_-]{43}")))
+    }
+
+    suspend fun login(idToken: String, nonce: String): AuthSession =
+        parseAuthResponse(api.login(GoogleLoginRequest(idToken, nonce)))
 
     suspend fun refresh(token: String): AuthSession = parseAuthResponse(api.refresh(RefreshTokenRequest(token)))
 
@@ -56,6 +61,7 @@ class AuthRepository internal constructor(private val api: AuthApi) {
         }
 
         private fun httpBuilder() = OkHttpClient.Builder()
+                .retryOnConnectionFailure(false)
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .callTimeout(30, TimeUnit.SECONDS)

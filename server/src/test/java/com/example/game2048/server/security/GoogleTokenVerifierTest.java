@@ -99,4 +99,14 @@ class GoogleTokenVerifierTest {
         var unavailable = new GoogleTokenVerifier(CLIENT, token -> { throw new JwtException("internal detail"); }, Clock.systemUTC());
         assertThrows(GoogleVerificationUnavailableException.class, () -> unavailable.verify("a.b.c"));
     }
+    @Test void verifiesSignedNonceWithoutCoercion() throws Exception {
+        String nonce = OpaqueToken.generate();
+        assertEquals("google-subject-123", verifier.verify(sign(claims().claim("nonce", nonce), trusted), nonce));
+        String missing = sign(claims(), trusted);
+        String mismatch = sign(claims().claim("nonce", OpaqueToken.generate()), trusted);
+        String wrongType = sign(claims().claim("nonce", 12), trusted);
+        assertThrows(InvalidGoogleTokenException.class, () -> verifier.verify(missing, nonce));
+        assertThrows(InvalidGoogleTokenException.class, () -> verifier.verify(mismatch, nonce));
+        assertThrows(InvalidGoogleTokenException.class, () -> verifier.verify(wrongType, nonce));
+    }
 }

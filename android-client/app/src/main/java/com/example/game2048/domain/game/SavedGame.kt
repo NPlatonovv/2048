@@ -3,12 +3,14 @@ package com.example.game2048.domain.game
 import com.example.game2048.core.GameEngine
 import com.example.game2048.core.GameState
 import com.example.game2048.core.GameStatus
+import com.example.game2048.core.ReplayTrace
 import com.example.game2048.domain.board.BoardSnapshot
 
 data class SavedGame(
     val board: BoardSnapshot,
     val currentState: GameState,
-    val previousState: GameState? = null
+    val previousState: GameState? = null,
+    val replay: ReplayTrace? = null
 ) {
     init {
         require(

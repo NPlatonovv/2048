@@ -7,15 +7,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.nio.charset.StandardCharsets;
+import org.springframework.transaction.annotation.Isolation;
+import com.example.game2048.server.security.OpaqueToken;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 
 @Service
@@ -24,7 +20,6 @@ public class RefreshSessionService {
     private final PlayerService players;
     private final AccessTokenService access;
     private final long ttl;
-    private final SecureRandom random = new SecureRandom();
 
     public RefreshSessionService(JdbcTemplate jdbc, PlayerService players, AccessTokenService access,
             @Value("${app.auth.refresh.ttl-seconds:2592000}") long ttl) {
@@ -38,54 +33,67 @@ public class RefreshSessionService {
     @Transactional
     public AuthResponse create(UUID playerId) {
         var player = players.getProfile(playerId);
-        var jwt = access.issue(playerId);
-        String refresh = generate();
+        UUID sessionId = UUID.randomUUID();
+        var jwt = access.issue(playerId, sessionId);
+        String refresh = OpaqueToken.generate();
         Instant now = Instant.now();
         Instant expires = now.plusSeconds(ttl);
         jdbc.update("INSERT INTO refresh_sessions(id, player_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-                UUID.randomUUID(), playerId, hash(refresh), sqlTime(now), sqlTime(expires));
+                sessionId, playerId, OpaqueToken.hash(refresh), sqlTime(now), sqlTime(expires));
         return new AuthResponse(jwt.accessToken(), "Bearer", jwt.expiresAt(), player, refresh, expires);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = InvalidRefreshTokenException.class)
     public AuthResponse rotate(String token) {
         String oldHash = checkedHash(token);
         var rows = jdbc.query("SELECT id, player_id, expires_at FROM refresh_sessions WHERE token_hash = ? FOR UPDATE",
                 (rs, n) -> new SessionRow(rs.getObject("id", UUID.class), rs.getObject("player_id", UUID.class),
                         rs.getObject("expires_at", OffsetDateTime.class).toInstant()), oldHash);
-        if (rows.isEmpty()) throw new InvalidRefreshTokenException();
+        if (rows.isEmpty()) {
+            // A concurrent rotation may have moved this hash into the history.
+            // Revocation must commit even though the HTTP response is 401.
+            revokeUsedHash(oldHash);
+            throw new InvalidRefreshTokenException();
+        }
         var row = rows.getFirst();
         Instant now = Instant.now();
-        if (!row.expiresAt().isAfter(now)) throw new InvalidRefreshTokenException();
+        if (!row.expiresAt().isAfter(now)) {
+            jdbc.update("DELETE FROM refresh_sessions WHERE id = ?", row.id());
+            throw new InvalidRefreshTokenException();
+        }
         var player = players.getProfile(row.playerId());
-        var jwt = access.issue(row.playerId());
-        String next = generate();
+        var jwt = access.issue(row.playerId(), row.id());
+        String next = OpaqueToken.generate();
         Instant expires = now.plusSeconds(ttl);
+        jdbc.update("INSERT INTO refresh_used_tokens(token_hash, session_id) VALUES (?, ?)", oldHash, row.id());
         jdbc.update("UPDATE refresh_sessions SET token_hash = ?, expires_at = ? WHERE id = ?",
-                hash(next), sqlTime(expires), row.id());
+                OpaqueToken.hash(next), sqlTime(expires), row.id());
         return new AuthResponse(jwt.accessToken(), "Bearer", jwt.expiresAt(), player, next, expires);
     }
 
     @Transactional
     public void revoke(String token) {
-        jdbc.update("DELETE FROM refresh_sessions WHERE token_hash = ?", checkedHash(token));
+        String hash = checkedHash(token);
+        if (jdbc.update("DELETE FROM refresh_sessions WHERE token_hash = ?", hash) == 0) {
+            revokeUsedHash(hash);
+        }
     }
 
-    private String generate() {
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    private void revokeUsedHash(String hash) {
+        jdbc.update("DELETE FROM refresh_sessions WHERE id = (SELECT session_id FROM refresh_used_tokens WHERE token_hash = ?)", hash);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isActive(UUID sessionId, UUID playerId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM refresh_sessions
+                WHERE id = ? AND player_id = ? AND expires_at > clock_timestamp())
+                """, Boolean.class, sessionId, playerId));
     }
 
     private static String checkedHash(String token) {
-        if (token == null || !token.matches("[A-Za-z0-9_-]{43}")) throw new InvalidRefreshTokenException();
-        return hash(token);
-    }
-
-    private static String hash(String token) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII)));
-        } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException("SHA-256 unavailable", ex); }
+        if (!OpaqueToken.valid(token)) throw new InvalidRefreshTokenException();
+        return OpaqueToken.hash(token);
     }
 
     private static OffsetDateTime sqlTime(Instant instant) { return instant.atOffset(ZoneOffset.UTC); }

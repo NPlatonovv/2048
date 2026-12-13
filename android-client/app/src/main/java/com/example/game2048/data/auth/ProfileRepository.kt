@@ -6,23 +6,24 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
+import retrofit2.http.Tag
 import java.util.UUID
 
 internal class NicknameRequest(val nickname: String)
 
 internal interface ProfileApi {
     @GET("api/v1/players/me")
-    suspend fun profile(): PlayerResponse
+    suspend fun profile(@Tag player: UUID): PlayerResponse
 
     @PATCH("api/v1/players/me/nickname")
-    suspend fun changeNickname(@Body request: NicknameRequest): PlayerResponse
+    suspend fun changeNickname(@Body request: NicknameRequest, @Tag player: UUID): PlayerResponse
 }
 
 class ProfileRepository internal constructor(private val api: ProfileApi) {
-    suspend fun profile(expected: UUID): String = validatedNickname(api.profile(), expected)
+    suspend fun profile(expected: UUID): String = validatedNickname(api.profile(expected), expected)
 
     suspend fun changeNickname(expected: UUID, nickname: String): String =
-        validatedNickname(api.changeNickname(NicknameRequest(normalizeNickname(nickname))), expected)
+        validatedNickname(api.changeNickname(NicknameRequest(normalizeNickname(nickname)), expected), expected)
 
     companion object {
         internal fun create(client: OkHttpClient): ProfileRepository = ProfileRepository(

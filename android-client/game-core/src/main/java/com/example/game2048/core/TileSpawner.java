@@ -1,9 +1,7 @@
 package com.example.game2048.core;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,13 +51,11 @@ public final class TileSpawner {
     private List<CellPosition> findEmptyCells(BoardDefinition board, Map<CellPosition, Long> tiles) {
         List<CellPosition> emptyCells = new ArrayList<>();
 
-        for (CellPosition position : board.getCells()) {
+        for (CellPosition position : board.orderedCells()) {
             if (!tiles.containsKey(position)) {
                 emptyCells.add(position);
             }
         }
-
-        emptyCells.sort(Comparator.comparingInt(CellPosition::x).thenComparingInt(CellPosition::y));
 
         return emptyCells;
     }

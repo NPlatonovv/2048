@@ -3,3 +3,19 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 5000
+      validation-timeout: 2000
+
+app:
+  security:
+    auth-rate-limit:
+      enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+      per-address: ${AUTH_RATE_LIMIT_PER_ADDRESS:30}
+      global: ${AUTH_RATE_LIMIT_GLOBAL:300}
+      max-addresses: ${AUTH_RATE_LIMIT_MAX_ADDRESSES:10000}
+    score-rate-limit:
+      enabled: ${SCORE_RATE_LIMIT_ENABLED:true}
+      per-address: ${SCORE_RATE_LIMIT_PER_ADDRESS:20}
+      global: ${SCORE_RATE_LIMIT_GLOBAL:120}

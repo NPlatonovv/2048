@@ -32,9 +32,11 @@ class AppContainer(
         SupervisorJob() + Dispatchers.Default
     )
 
+    private val authRepository by lazy { AuthRepository.create() }
+
     val sessionManager: SessionManager by lazy {
         SessionManager(EncryptedSessionStore(applicationContext), applicationScope,
-            refresh = { AuthRepository.create().refresh(it) })
+            refresh = { authRepository.refresh(it) })
     }
 
     val authenticatedHttpClient by lazy {

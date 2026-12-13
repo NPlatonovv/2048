@@ -6,6 +6,10 @@ import com.example.game2048.core.Direction
 import com.example.game2048.core.GameEngine
 import com.example.game2048.core.GameState
 import com.example.game2048.core.GameStatus
+import com.example.game2048.core.ReplayTrace
+import java.security.SecureRandom
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.game2048.data.game.GameSaveCoordinator
 import com.example.game2048.domain.board.BoardRecordKey
 import com.example.game2048.domain.board.BoardSnapshot
@@ -19,15 +23,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
 
 class GameViewModel(
-    private val engine: GameEngine = GameEngine(),
+    private var engine: GameEngine = GameEngine(),
     private val saveCoordinator: GameSaveCoordinator? = null,
-    restoreOnStartup: Boolean = false
+    restoreOnStartup: Boolean = false,
+    private val recordReplays: Boolean = false
 ) : ViewModel() {
+
+    private var replayTrace: ReplayTrace? = null
 
     private val bestScores =
         mutableMapOf<BoardRecordKey, Long>()
+
+    private val queuedBestScores = mutableMapOf<BoardRecordKey, Long>()
 
     private var observedRecordKey: BoardRecordKey? = null
 
@@ -51,9 +61,17 @@ class GameViewModel(
     init {
         if (saveCoordinator != null) {
             viewModelScope.launch {
+                saveCoordinator.lastError.collect { error ->
+                    if (error != null && _startupState.value == GameStartupState.Ready) {
+                        _uiState.update { it.copy(errorMessage = "Unable to save game progress.") }
+                    }
+                }
+            }
+            viewModelScope.launch {
 
                 saveCoordinator.lastRecordError.collect { error ->
 
+                    if (error != null) queuedBestScores.clear()
                     if (
                         error != null &&
                         _startupState.value == GameStartupState.Ready
@@ -85,9 +103,9 @@ class GameViewModel(
             return
         }
 
-        engine.startNewGame(
-            board.definition
-        )
+        replayTrace = if (recordReplays) ReplayTrace.start(SecureRandom().nextLong()) else null
+        if (recordReplays) engine = ReplayTrace.newEngine(requireNotNull(replayTrace).seed())
+        engine.startNewGame(board.definition)
 
         publishState(board = board)
     }
@@ -120,6 +138,7 @@ class GameViewModel(
                 return
             }
 
+            appendReplay(ReplayTrace.moveCode(direction))
             val result = requireNotNull(
                 engine.getLastMoveResult()
             )
@@ -152,7 +171,7 @@ class GameViewModel(
         if (!engine.undo()) {
             return
         }
-
+        appendReplay(ReplayTrace.UNDO)
         publishState()
     }
 
@@ -190,6 +209,7 @@ class GameViewModel(
         }
 
         if (engine.keepPlaying()) {
+            appendReplay(ReplayTrace.KEEP_PLAYING)
             publishState()
         }
     }
@@ -202,6 +222,7 @@ class GameViewModel(
         }
 
         if (engine.finishGame()) {
+            appendReplay(ReplayTrace.FINISH)
             publishState()
         }
     }
@@ -228,10 +249,24 @@ class GameViewModel(
         }
     }
 
+    private fun appendReplay(action: Char) {
+        replayTrace = replayTrace?.takeIf { it.actions().length < ReplayTrace.MAX_ACTIONS }?.append(action)
+    }
+
     fun restoreGame(
         board: PlayableBoard,
         state: GameState,
         previousState: GameState? = null
+    ) {
+        restoreGameInternal(board, state, previousState, null, null)
+    }
+
+    private fun restoreGameInternal(
+        board: PlayableBoard,
+        state: GameState,
+        previousState: GameState?,
+        replay: ReplayTrace?,
+        reconstructed: GameEngine?
     ) {
         require(
             board.gridType == state.board.gridType &&
@@ -241,10 +276,8 @@ class GameViewModel(
             "Game state does not match the board"
         }
 
-        engine.restoreGame(
-            state,
-            previousState
-        )
+        if (reconstructed != null) engine = reconstructed else engine.restoreGame(state, previousState)
+        replayTrace = replay
 
         publishState(
             board = board,
@@ -275,7 +308,8 @@ class GameViewModel(
             gameState = state,
             canUndo = engine.canUndo(),
             bestScore = bestScore,
-            animation = animation
+            animation = animation,
+            replay = replayTrace
         )
 
         observeBestScore(recordKey)
@@ -310,7 +344,8 @@ class GameViewModel(
                         board = BoardSnapshot.from(board),
                         currentState = state,
                         previousState =
-                            engine.getPreviousState()
+                            engine.getPreviousState(),
+                        replay = replayTrace
                     )
 
                     coordinator.save(savedGame)
@@ -343,11 +378,17 @@ class GameViewModel(
                 val savedGame = coordinator.load()
 
                 if (savedGame != null) {
-                    restoreGame(
-                        board = savedGame.board,
-                        state = savedGame.currentState,
-                        previousState = savedGame.previousState
-                    )
+                    val replay = savedGame.replay
+                    val restoredEngine = if (recordReplays && replay != null) withContext(Dispatchers.Default) {
+                        runCatching {
+                            replay.reconstruct(savedGame.board.definition).also {
+                                require(ReplayTrace.sameState(it.state, savedGame.currentState))
+                                require(ReplayTrace.sameState(it.previousState, savedGame.previousState))
+                            }
+                        }.getOrNull()
+                    } else null
+                    restoreGameInternal(savedGame.board, savedGame.currentState, savedGame.previousState,
+                        replay.takeIf { restoredEngine != null }, restoredEngine)
                 }
 
                 _startupState.value = GameStartupState.Ready
@@ -473,11 +514,13 @@ class GameViewModel(
     ) {
         val coordinator = saveCoordinator ?: return
 
+        if (score <= (queuedBestScores[key] ?: 0L)) return
         try {
             coordinator.recordBest(
                 key = key,
                 score = score
             )
+            queuedBestScores[key] = score
 
         } catch (exception: CancellationException) {
             throw exception

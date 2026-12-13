@@ -111,7 +111,8 @@ class MainActivity : ComponentActivity() {
                                 GameViewModel(
                                     saveCoordinator =
                                         container.gameSaveCoordinator,
-                                    restoreOnStartup = true
+                                    restoreOnStartup = true,
+                                    recordReplays = true
                                 )
                             }
 

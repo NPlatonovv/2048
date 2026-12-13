@@ -23,10 +23,11 @@ class ResultSubmissionViewModel(private val repository: OnlineRepository) : View
         if (game.status != GameStatus.GAME_OVER && game.status != GameStatus.FINISHED) return
         val board = game.board ?: return
         val score = game.score
+        val replay = game.replay ?: return
         mutable.value = ResultSubmissionState(busy = true)
         viewModelScope.launch {
             try {
-                val rank = repository.submit(board, score, player).currentPlayerEntry
+                val rank = repository.submit(board, score, player, replay).currentPlayerEntry
                 mutable.value = ResultSubmissionState(sent = true,
                     message = rank?.let { "Result sent. Your rank: #${it.position}. Best: ${it.bestScore}" } ?: "Result sent.")
             } catch (e: CancellationException) {

@@ -4,6 +4,7 @@ import com.example.game2048.data.local.entity.SavedGameEntity
 import com.example.game2048.data.local.serialization.BoardSnapshotJsonCodec
 import com.example.game2048.data.local.serialization.GameStateJsonCodec
 import com.example.game2048.domain.game.SavedGame
+import com.example.game2048.core.ReplayTrace
 
 object SavedGameMapper {
 
@@ -30,7 +31,10 @@ object SavedGameMapper {
                     GameStateJsonCodec.encode(it)
                 },
 
-            updatedAt = updatedAt
+            updatedAt = updatedAt,
+            replayVersion = game.replay?.version(),
+            replaySeed = game.replay?.seed(),
+            replayActions = game.replay?.actions()
         )
     }
 
@@ -63,10 +67,15 @@ object SavedGameMapper {
                 )
             }
 
+        val replay = runCatching {
+            ReplayTrace(requireNotNull(entity.replayVersion), requireNotNull(entity.replaySeed), requireNotNull(entity.replayActions))
+        }.getOrNull()
+
         return SavedGame(
             board = board,
             currentState = currentState,
-            previousState = previousState
+            previousState = previousState,
+            replay = replay
         )
     }
 }

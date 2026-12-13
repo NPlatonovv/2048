@@ -20,7 +20,7 @@ class LeaderboardServiceTest {
     private final BoardRepository boards = mock(BoardRepository.class);
     private final PlayerRepository players = mock(PlayerRepository.class);
     private final LeaderboardEntryRepository entries = mock(LeaderboardEntryRepository.class);
-    private final LeaderboardService service = new LeaderboardService(boards, players, entries, new LeaderboardMapper());
+    private final LeaderboardService service = new LeaderboardService(boards, players, entries, new LeaderboardMapper(), mock(ScoreProofVerifier.class));
     private final UUID playerId = UUID.randomUUID();
 
     @Test void rejectsInvalidScores() {

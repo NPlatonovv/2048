@@ -1,6 +1,7 @@
 package com.example.game2048.data.online
 
 import com.example.game2048.data.auth.AuthRepository
+import com.example.game2048.core.ReplayTrace
 import com.example.game2048.data.auth.SessionManager
 import com.example.game2048.data.local.GameDatabase
 import com.example.game2048.domain.board.BoardStatus
@@ -91,7 +92,7 @@ class OnlineRepository internal constructor(
         return ranking
     }
 
-    suspend fun submit(board: PlayableBoard, score: Long, player: UUID): Ranking {
+    suspend fun submit(board: PlayableBoard, score: Long, player: UUID, replay: ReplayTrace? = null): Ranking {
         require(score >= 0)
         requirePlayer(player)
         val api = privateApiProvider()
@@ -100,7 +101,7 @@ class OnlineRepository internal constructor(
             else dto.toRemoteBoard().board.also { require(it.status == BoardStatus.PUBLISHED) }
         require(sameGeometry(board, remote)) { "Board geometry has changed" }
         requirePlayer(player)
-        return api.submit(board.id, ScoreDto(score), player).toRanking(board.id, player)
+        return api.submit(board.id, ScoreDto(score, replay?.let { ScoreProofDto(it.version(), it.seed().toString(), it.actions()) }), player).toRanking(board.id, player)
             .also { requirePlayer(player) }
     }
 

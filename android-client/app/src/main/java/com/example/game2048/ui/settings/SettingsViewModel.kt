@@ -42,8 +42,10 @@ class SettingsViewModel(
         val manager = requireNotNull(sessions)
         manager.awaitReady()
         if (manager.currentSession() == null) {
-            val idToken = GoogleCredentialProvider().getIdToken(activity, BuildConfig.GOOGLE_WEB_CLIENT_ID)
-            manager.save(AuthRepository.create().login(idToken))
+            val auth = AuthRepository.create()
+            val nonce = auth.challenge()
+            val idToken = GoogleCredentialProvider().getIdToken(activity, BuildConfig.GOOGLE_WEB_CLIENT_ID, nonce)
+            manager.save(auth.login(idToken, nonce))
         }
     }
 

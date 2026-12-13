@@ -22,7 +22,7 @@ import com.example.game2048.data.local.entity.SavedGameEntity
         LocalRecordEntity::class,
         OnlineBoardEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class GameDatabase : RoomDatabase() {
@@ -55,6 +55,15 @@ abstract class GameDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE saved_game ADD COLUMN replay_version INTEGER")
+                db.execSQL("ALTER TABLE saved_game ADD COLUMN replay_seed INTEGER")
+                db.execSQL("ALTER TABLE saved_game ADD COLUMN replay_actions TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_online_boards_owner_id_owned ON online_boards(owner_id, owned)")
+            }
+        }
+
         @Volatile
         private var instance: GameDatabase? = null
 
@@ -68,7 +77,7 @@ abstract class GameDatabase : RoomDatabase() {
                     context.applicationContext,
                     GameDatabase::class.java,
                     DATABASE_NAME
-                ).addMigrations(MIGRATION_1_2).build().also {
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also {
                     instance = it
                 }
             }

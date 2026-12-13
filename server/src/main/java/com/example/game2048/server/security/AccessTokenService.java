@@ -61,19 +61,24 @@ public final class AccessTokenService {
     }
 
     public IssuedToken issue(UUID playerId) {
+        return issue(playerId, null);
+    }
+
+    public IssuedToken issue(UUID playerId, UUID sessionId) {
         requireConfigured();
         Objects.requireNonNull(playerId);
         Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         Instant expires = now.plusSeconds(ttlSeconds);
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
                 .audience(AUDIENCE)
                 .subject(playerId.toString())
                 .issueTime(Date.from(now))
                 .notBeforeTime(Date.from(now))
                 .expirationTime(Date.from(expires))
-                .jwtID(UUID.randomUUID().toString())
-                .build();
+                .jwtID(UUID.randomUUID().toString());
+        if (sessionId != null) builder.claim("sid", sessionId.toString());
+        JWTClaimsSet claims = builder.build();
         SignedJWT jwt = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256)
                 .type(TYPE).build(), claims);
         try {
@@ -85,6 +90,10 @@ public final class AccessTokenService {
     }
 
     public UUID verify(String token) {
+        return verifyClaims(token).playerId();
+    }
+
+    public VerifiedToken verifyClaims(String token) {
         requireConfigured();
         if (token == null || token.length() > MAX_TOKEN_LENGTH
                 || !token.matches("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+")) {
@@ -112,7 +121,10 @@ public final class AccessTokenService {
                 throw new InvalidAccessTokenException();
             }
             canonicalUuid(claims.getJWTID());
-            return canonicalUuid(claims.getSubject());
+            UUID playerId = canonicalUuid(claims.getSubject());
+            Object session = claims.getClaim("sid");
+            if (session != null && !(session instanceof String)) throw new InvalidAccessTokenException();
+            return new VerifiedToken(playerId, session == null ? null : canonicalUuid((String) session));
         } catch (ParseException | JOSEException | IllegalArgumentException ex) {
             throw new InvalidAccessTokenException();
         }
@@ -134,6 +146,8 @@ public final class AccessTokenService {
             throw new AccessTokenUnavailableException();
         }
     }
+
+    public record VerifiedToken(UUID playerId, UUID sessionId) {}
 
     public record IssuedToken(String accessToken, Instant expiresAt) {
         @Override

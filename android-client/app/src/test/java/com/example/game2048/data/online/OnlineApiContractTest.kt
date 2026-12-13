@@ -1,6 +1,10 @@
 package com.example.game2048.data.online
 
 import com.google.gson.Gson
+import com.example.game2048.data.auth.AuthApi
+import com.example.game2048.data.auth.GoogleLoginRequest
+import com.example.game2048.data.auth.ProfileApi
+import com.example.game2048.data.auth.NicknameRequest
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -29,6 +33,8 @@ class OnlineApiContractTest {
             val body = exchange.requestBody.bufferedReader().use { it.readText() }
             requests.add(Captured(method, path, exchange.requestURI.query, body, tags.poll(5, TimeUnit.SECONDS)))
             val response = when {
+                path == "/api/v1/auth/challenge" -> """{"nonce":"${"A".repeat(43)}"}"""
+                path == "/api/v1/auth/google" -> """{"tokenType":"Bearer"}"""
                 path.endsWith("/leaderboard") -> """{"boardId":"$id","topEntries":[],"totalPlayers":0}"""
                 path.endsWith("/standard") || path.endsWith("/my") -> "[]"
                 path == "/api/v1/boards" && method == "GET" -> """{"items":[],"page":2,"size":20,"totalElements":0,"totalPages":0}"""
@@ -45,8 +51,9 @@ class OnlineApiContractTest {
             chain.proceed(chain.request())
         }.build()
         try {
-            val api = Retrofit.Builder().baseUrl("http://127.0.0.1:${server.address.port}/")
-                .client(client).addConverterFactory(GsonConverterFactory.create()).build().create(OnlineApi::class.java)
+            val retrofit = Retrofit.Builder().baseUrl("http://127.0.0.1:${server.address.port}/")
+                .client(client).addConverterFactory(GsonConverterFactory.create()).build()
+            val api = retrofit.create(OnlineApi::class.java)
             fun next(method: String, path: String, owner: UUID = guest): Captured {
                 val request = requireNotNull(requests.poll(5, TimeUnit.SECONDS))
                 assertEquals(method, request.method)
@@ -67,8 +74,21 @@ class OnlineApiContractTest {
             api.republish(id, player); next("POST", "/api/v1/boards/$id/publish", player)
             api.leaderboard(id); next("GET", "/api/v1/boards/$id/leaderboard")
             api.leaderboard(id, player); next("GET", "/api/v1/boards/$id/leaderboard", player)
-            api.submit(id, ScoreDto(4096), player)
-            assertEquals(4096L, Gson().fromJson(next("POST", "/api/v1/boards/$id/leaderboard", player).body, ScoreDto::class.java).score)
+            val score = ScoreDto(4096, ScoreProofDto(1, "-9223372036854775808", "ULRX"))
+            api.submit(id, score, player)
+            assertEquals(score, Gson().fromJson(next("POST", "/api/v1/boards/$id/leaderboard", player).body, ScoreDto::class.java))
+            val auth = retrofit.create(AuthApi::class.java)
+            val nonce = auth.challenge().nonce!!
+            assertEquals("A".repeat(43), nonce)
+            next("POST", "/api/v1/auth/challenge")
+            auth.login(GoogleLoginRequest("fake.id.token", nonce))
+            val login = Gson().fromJson(next("POST", "/api/v1/auth/google").body, GoogleLoginRequest::class.java)
+            assertEquals("fake.id.token", login.idToken)
+            assertEquals(nonce, login.nonce)
+            val profile = retrofit.create(ProfileApi::class.java)
+            profile.profile(player); next("GET", "/api/v1/players/me", player)
+            profile.changeNickname(NicknameRequest("New name"), player)
+            assertEquals("New name", Gson().fromJson(next("PATCH", "/api/v1/players/me/nickname", player).body, NicknameRequest::class.java).nickname)
         } finally {
             server.stop(0)
             client.dispatcher.executorService.shutdown()

@@ -123,4 +123,12 @@ class AccessTokenServiceTest {
         assertThrows(IllegalArgumentException.class, () -> new AccessTokenService(SECRET, 59, Clock.systemUTC()));
         assertThrows(IllegalArgumentException.class, () -> new AccessTokenService(SECRET, 86401, Clock.systemUTC()));
     }
+    @Test void includesAndVerifiesSessionBinding() {
+        UUID session = UUID.randomUUID();
+        var token = service.issue(PLAYER, session);
+        var verified = service.verifyClaims(token.accessToken());
+        assertEquals(PLAYER, verified.playerId());
+        assertEquals(session, verified.sessionId());
+        assertNull(service.verifyClaims(service.issue(PLAYER).accessToken()).sessionId());
+    }
 }

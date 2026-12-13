@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import com.example.game2048.server.service.RefreshSessionService;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -19,10 +22,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public final class AccessTokenAuthenticationFilter extends OncePerRequestFilter {
     private final AccessTokenService tokens;
     private final SecurityErrorHandler errors;
+    private final RefreshSessionService sessions;
+    private final boolean requireBinding;
 
     public AccessTokenAuthenticationFilter(AccessTokenService tokens, SecurityErrorHandler errors) {
+        this(tokens, errors, null, true);
+    }
+
+    public AccessTokenAuthenticationFilter(AccessTokenService tokens, SecurityErrorHandler errors,
+            RefreshSessionService sessions, boolean requireBinding) {
         this.tokens = tokens;
         this.errors = errors;
+        this.sessions = sessions;
+        this.requireBinding = requireBinding;
     }
 
     @Override
@@ -49,11 +61,17 @@ public final class AccessTokenAuthenticationFilter extends OncePerRequestFilter 
         }
         UUID playerId;
         try {
-            playerId = tokens.verify(token);
+            var verified = tokens.verifyClaims(token);
+            playerId = verified.playerId();
+            if ((requireBinding && verified.sessionId() == null) || (verified.sessionId() != null
+                    && (sessions == null || !sessions.isActive(verified.sessionId(), playerId)))) {
+                reject(request, response);
+                return;
+            }
         } catch (InvalidAccessTokenException ex) {
             reject(request, response);
             return;
-        } catch (AccessTokenUnavailableException ex) {
+        } catch (AccessTokenUnavailableException | DataAccessException | TransactionException ex) {
             SecurityContextHolder.clearContext();
             errors.tokenUnavailable(request, response);
             return;

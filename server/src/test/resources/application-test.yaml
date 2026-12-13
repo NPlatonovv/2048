@@ -7,3 +7,14 @@ spring:
 server:
   port: 0
   address: 127.0.0.1
+
+app:
+  auth:
+    google:
+      nonce-required: false
+    jwt:
+      require-session-binding: false
+    cleanup:
+      initial-delay-ms: 3600000
+    score:
+      allow-unverified: true

@@ -51,7 +51,8 @@ internal data class BoardPageDto(
 )
 internal data class PublishBoardDto(val id: String, val name: String,
                                     val gridType: String, val cells: List<CellDto>)
-internal data class ScoreDto(val score: Long)
+internal data class ScoreProofDto(val version: Int, val seed: String, val actions: String)
+internal data class ScoreDto(val score: Long, val proof: ScoreProofDto? = null)
 internal data class LeaderboardEntryDto(val position: Long?, val playerId: String?,
                                         val nickname: String?, val bestScore: Long?,
                                         val achievedAt: String?)

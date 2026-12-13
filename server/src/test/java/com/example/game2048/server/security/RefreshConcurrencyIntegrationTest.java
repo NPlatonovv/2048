@@ -40,7 +40,7 @@ class RefreshConcurrencyIntegrationTest {
     }
 
     @Test
-    void concurrentRotationAllowsExactlyOneWinner() throws Exception {
+    void concurrentReplayRevokesSessionAfterOneWinner() throws Exception {
         AuthResponse initial = sessions.create(playerId);
         var ready = new CountDownLatch(2);
         var start = new CountDownLatch(1);
@@ -61,10 +61,11 @@ class RefreshConcurrencyIntegrationTest {
             assertTrue((a == null) != (b == null));
             var winner = a != null ? a : b;
             assertEquals(playerId, access.verify(winner.accessToken()));
+            assertFalse(sessions.isActive(access.verifyClaims(winner.accessToken()).sessionId(), playerId));
             assertNotEquals(initial.refreshToken(), winner.refreshToken());
-            assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM refresh_sessions WHERE player_id = ?", Long.class, playerId));
+            assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM refresh_sessions WHERE player_id = ?", Long.class, playerId));
             assertThrows(InvalidRefreshTokenException.class, () -> sessions.rotate(initial.refreshToken()));
-            assertEquals(playerId, sessions.rotate(winner.refreshToken()).player().id());
+            assertThrows(InvalidRefreshTokenException.class, () -> sessions.rotate(winner.refreshToken()));
         } finally {
             start.countDown();
             executor.shutdownNow();
@@ -73,11 +74,12 @@ class RefreshConcurrencyIntegrationTest {
     }
 
     @Test
-    void revokedSessionCannotRenewButExistingAccessTokenRemainsValid() {
+    void revokedSessionCannotRenewAndBindingIsInactive() {
         var initial = sessions.create(playerId);
         sessions.revoke(initial.refreshToken());
         assertThrows(InvalidRefreshTokenException.class, () -> sessions.rotate(initial.refreshToken()));
         assertEquals(playerId, access.verify(initial.accessToken()));
+        assertFalse(sessions.isActive(access.verifyClaims(initial.accessToken()).sessionId(), playerId));
         assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM refresh_sessions WHERE player_id = ?", Long.class, playerId));
     }
 }

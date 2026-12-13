@@ -44,6 +44,16 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
         write(request, response, 503, "ACCESS_TOKEN_UNAVAILABLE", "Access token service unavailable");
     }
 
+    public void rateLimited(HttpServletRequest request, HttpServletResponse response, long retryAfter)
+            throws IOException {
+        response.setHeader("Retry-After", Long.toString(retryAfter));
+        write(request, response, 429, "RATE_LIMITED", "Too many requests. Try again later");
+    }
+
+    public void payloadTooLarge(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        write(request, response, 413, "PAYLOAD_TOO_LARGE", "Request body too large");
+    }
+
     private void write(HttpServletRequest request, HttpServletResponse response,
             int status, String code, String message) throws IOException {
         if (response.isCommitted()) return;

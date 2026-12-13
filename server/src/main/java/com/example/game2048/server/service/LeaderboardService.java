@@ -28,13 +28,15 @@ public class LeaderboardService {
     private final PlayerRepository players;
     private final LeaderboardEntryRepository entries;
     private final LeaderboardMapper mapper;
+    private final ScoreProofVerifier proofVerifier;
 
     public LeaderboardService(BoardRepository boards, PlayerRepository players,
-            LeaderboardEntryRepository entries, LeaderboardMapper mapper) {
+            LeaderboardEntryRepository entries, LeaderboardMapper mapper, ScoreProofVerifier proofVerifier) {
         this.boards = boards;
         this.players = players;
         this.entries = entries;
         this.mapper = mapper;
+        this.proofVerifier = proofVerifier;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -70,6 +72,7 @@ public class LeaderboardService {
             }
             throw new BoardConflictException("Hidden boards do not accept scores");
         }
+        proofVerifier.verify(board, request);
         entries.recordBest(playerId, boardId, request.score());
         return buildResponse(boardId, playerId);
     }

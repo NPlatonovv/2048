@@ -30,10 +30,12 @@ class OnlineBoardMigrationTest {
                 raw.version = 1
             }
             val db = Room.databaseBuilder(context, GameDatabase::class.java, name)
-                .addMigrations(GameDatabase.MIGRATION_1_2).build()
+                .addMigrations(GameDatabase.MIGRATION_1_2, GameDatabase.MIGRATION_2_3).build()
             try {
                 assertEquals("My draft", db.customBoardDao().findById("draft-id")?.title)
                 assertEquals("draft-id", db.savedGameDao().get()?.boardId)
+                assertNull(db.savedGameDao().get()?.replayVersion)
+                assertNull(db.savedGameDao().get()?.replayActions)
                 assertEquals(512L, db.localRecordDao().find("draft-id", "geometry")?.bestScore)
                 assertTrue(db.onlineBoardDao().observeAll().first().isEmpty())
             } finally { db.close() }

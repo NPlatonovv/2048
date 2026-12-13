@@ -68,8 +68,8 @@ internal class EncryptedSessionStore(
         val token = json.getString("token")
         val nickname = json.getString("nickname")
         require(token.isNotBlank() && token.length <= 4096 && nickname.isNotBlank() && nickname.length <= 50)
-        val refresh = if (json.has("refreshToken")) json.getString("refreshToken") else null
-        val refreshExpiry = if (json.has("refreshExpiresAt")) Instant.parse(json.getString("refreshExpiresAt")) else null
+        val refresh = if (json.has("refreshToken") && !json.isNull("refreshToken")) json.getString("refreshToken") else null
+        val refreshExpiry = if (json.has("refreshExpiresAt") && !json.isNull("refreshExpiresAt")) Instant.parse(json.getString("refreshExpiresAt")) else null
         require((refresh == null) == (refreshExpiry == null))
         require(refresh == null || refresh.matches(Regex("[A-Za-z0-9_-]{43}")))
         return AuthSession(token, Instant.parse(json.getString("expiresAt")), UUID.fromString(json.getString("playerId")), nickname, refresh, refreshExpiry)

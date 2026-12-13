@@ -2,6 +2,7 @@ package com.example.game2048.ui.game
 
 import com.example.game2048.core.GameState
 import com.example.game2048.core.GameStatus
+import com.example.game2048.core.ReplayTrace
 import com.example.game2048.domain.board.PlayableBoard
 import com.example.game2048.ui.game.animation.MoveAnimation
 
@@ -12,7 +13,8 @@ data class GameUiState(
     val errorMessage: String? = null,
     val bestScore: Long = 0L,
     val isPaused: Boolean = false,
-    val animation: MoveAnimation? = null
+    val animation: MoveAnimation? = null,
+    val replay: ReplayTrace? = null
 ) {
     val canContinue: Boolean
         get() = status == GameStatus.ACTIVE ||

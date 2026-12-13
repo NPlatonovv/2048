@@ -24,15 +24,7 @@ public final class MoveProcessor {
 
         long scoreGained = 0L;
 
-        for (CellPosition position : board.getCells()) {
-            CellPosition next = position.move(direction);
-
-            if (board.contains(next)) {
-                continue;
-            }
-
-            List<CellPosition> line = collectLine(board, position, direction);
-
+        for (List<CellPosition> line : board.lines(direction)) {
             long lineScore = processLine(line, state, result, motions);
 
             scoreGained = Math.addExact(scoreGained, lineScore);
@@ -45,20 +37,6 @@ public final class MoveProcessor {
         }
 
         return new MoveResult(result, scoreGained, changed, motions);
-    }
-
-    private List<CellPosition> collectLine(BoardDefinition board, CellPosition start, Direction direction) {
-        List<CellPosition> line = new ArrayList<>();
-
-        CellPosition current = start;
-
-        while (board.contains(current)) {
-            line.add(current);
-
-            current = new CellPosition(current.x() - direction.getDx(), current.y() - direction.getDy());
-        }
-
-        return line;
     }
 
     private long processLine(

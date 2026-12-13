@@ -19,12 +19,16 @@ internal class SessionAuthorizationInterceptor(
         }
         val expected = request.tag(UUID::class.java)
         val active = sessionForRequest(expected = expected)
+        if (chain.call().isCanceled()) throw IOException("Request cancelled")
+        if (sessions.currentSession()?.playerId != active.playerId) throw IOException("Account changed")
         fun authorized(session: AuthSession) = request.newBuilder()
             .header("Authorization", "Bearer ${session.accessToken}").build()
         val response = chain.proceed(authorized(active))
         if (response.code != 401 || request.body?.isOneShot() == true || request.body?.isDuplex() == true) return response
         response.close()
         val renewed = sessionForRequest(active, true, expected)
+        if (chain.call().isCanceled()) throw IOException("Request cancelled")
+        if (sessions.currentSession()?.playerId != renewed.playerId) throw IOException("Account changed")
         return chain.proceed(authorized(renewed))
     }
 

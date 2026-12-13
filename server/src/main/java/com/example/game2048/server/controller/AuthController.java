@@ -3,6 +3,7 @@ package com.example.game2048.server.controller;
 import com.example.game2048.server.dto.request.GoogleLoginRequest;
 import com.example.game2048.server.dto.request.RefreshTokenRequest;
 import com.example.game2048.server.service.RefreshSessionService;
+import com.example.game2048.server.service.LoginChallengeService;
 import com.example.game2048.server.dto.response.AuthResponse;
 import com.example.game2048.server.service.AuthService;
 import jakarta.validation.Valid;
@@ -19,10 +20,17 @@ public class AuthController {
     private final AuthService service;
 
     private final RefreshSessionService sessions;
+    private final LoginChallengeService challenges;
 
-    public AuthController(AuthService service, RefreshSessionService sessions) {
+    public AuthController(AuthService service, RefreshSessionService sessions, LoginChallengeService challenges) {
         this.service = service;
         this.sessions = sessions;
+        this.challenges = challenges;
+    }
+
+    @PostMapping("/challenge")
+    public ResponseEntity<LoginChallengeService.Challenge> challenge() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(challenges.issue());
     }
 
     @PostMapping("/google")

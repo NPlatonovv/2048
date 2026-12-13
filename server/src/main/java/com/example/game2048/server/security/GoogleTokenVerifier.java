@@ -41,7 +41,9 @@ public final class GoogleTokenVerifier {
                 .build();
     }
 
-    public String verify(String token) {
+    public String verify(String token) { return verify(token, null); }
+
+    public String verify(String token, String expectedNonce) {
         if (clientId.isBlank() || decoder == null) {
             throw new GoogleVerificationUnavailableException();
         }
@@ -66,6 +68,10 @@ public final class GoogleTokenVerifier {
                 || (jwt.getNotBefore() != null && jwt.getNotBefore().isAfter(now))
                 || subject == null || subject.isBlank() || subject.length() > 255
                 || !subject.equals(subject.strip()) || subject.chars().anyMatch(Character::isISOControl)) {
+            throw new InvalidGoogleTokenException();
+        }
+        if (expectedNonce != null && (!OpaqueToken.valid(expectedNonce)
+                || !expectedNonce.equals(jwt.getClaims().get("nonce")))) {
             throw new InvalidGoogleTokenException();
         }
         return subject;

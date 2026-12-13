@@ -177,9 +177,10 @@ fun AppNavigation(
                 resultUnavailableReason = if (onlineRepository == null) null else when {
                     playerId == null -> "Sign in to send results."
                     !eligible -> "Only standard and published boards accept scores."
+                    uiState.replay == null -> "This game has no complete replay. Start a new game to submit online."
                     else -> null
                 },
-                onSendResults = if (playerId != null && resultVm != null && eligible) ({ resultVm.submit(gameViewModel.uiState.value, playerId) }) else null,
+                onSendResults = if (playerId != null && resultVm != null && eligible && uiState.replay != null) ({ resultVm.submit(gameViewModel.uiState.value, playerId) }) else null,
                 uiState = uiState,
                 onMove = gameViewModel::move,
                 onUndo = gameViewModel::undo,

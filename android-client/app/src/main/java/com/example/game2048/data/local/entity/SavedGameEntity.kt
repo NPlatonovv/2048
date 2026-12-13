@@ -23,7 +23,16 @@ data class SavedGameEntity(
     val previousStateJson: String?,
 
     @ColumnInfo(name = "updated_at")
-    val updatedAt: Long
+    val updatedAt: Long,
+
+    @ColumnInfo(name = "replay_version")
+    val replayVersion: Int? = null,
+
+    @ColumnInfo(name = "replay_seed")
+    val replaySeed: Long? = null,
+
+    @ColumnInfo(name = "replay_actions")
+    val replayActions: String? = null
 ) {
     init {
         require(id == SINGLE_GAME_ID) {

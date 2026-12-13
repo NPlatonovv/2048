@@ -3,7 +3,7 @@ package com.example.game2048.data.auth
 import retrofit2.http.Body
 import retrofit2.http.POST
 
-internal class GoogleLoginRequest(val idToken: String) {
+internal class GoogleLoginRequest(val idToken: String, val nonce: String? = null) {
     override fun toString() = "GoogleLoginRequest(REDACTED)"
 }
 
@@ -24,7 +24,12 @@ internal class AuthResponse(
 
 internal class PlayerResponse(val id: String?, val nickname: String?, val createdAt: String?)
 
+internal class LoginChallenge(val nonce: String?)
+
 internal interface AuthApi {
+    @POST("api/v1/auth/challenge")
+    suspend fun challenge(): LoginChallenge
+
     @POST("api/v1/auth/google")
     suspend fun login(@Body request: GoogleLoginRequest): AuthResponse
 

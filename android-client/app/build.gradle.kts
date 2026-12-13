@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
@@ -15,6 +16,25 @@ fun configValue(name: String, fallback: String = ""): String =
     providers.gradleProperty(name).orNull ?: localConfig.getProperty(name, fallback)
 
 fun javaString(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+
+val releaseConfigCheck = tasks.register("validateReleaseConfig") {
+    val url = configValue("API_BASE_URL")
+    val clientId = configValue("GOOGLE_WEB_CLIENT_ID")
+    inputs.property("apiBaseUrl", url)
+    inputs.property("googleClientId", clientId)
+    doLast {
+        val parsed = runCatching { URI(url) }.getOrNull()
+        require(parsed != null && parsed.scheme == "https" && !parsed.host.isNullOrBlank() &&
+            parsed.userInfo == null && parsed.query == null && parsed.fragment == null &&
+            parsed.host.lowercase() !in setOf("localhost", "127.0.0.1", "::1", "[::1]")) {
+            "Release requires a valid HTTPS API_BASE_URL"
+        }
+        require(clientId.endsWith(".apps.googleusercontent.com") && clientId.length > ".apps.googleusercontent.com".length &&
+            clientId.none { it.isWhitespace() }) { "Release requires GOOGLE_WEB_CLIENT_ID" }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(releaseConfigCheck) }
 
 android {
     namespace = "com.example.game2048"
