@@ -52,6 +52,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.example.game2048.ui.game.animation.MoveAnimation
 import androidx.compose.ui.platform.testTag
 import com.example.game2048.ui.theme.LocalGameDarkTheme
+import com.example.game2048.ui.online.ResultSubmissionState
 
 @Composable
 fun GameScreen(
@@ -67,7 +68,10 @@ fun GameScreen(
     onMainMenu: () -> Unit,
     onDismissError: () -> Unit,
     onAnimationFinished: (MoveAnimation) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSendResults: (() -> Unit)? = null,
+    resultSubmission: ResultSubmissionState = ResultSubmissionState(),
+    resultUnavailableReason: String? = null
 ) {
     val state = uiState.gameState
 
@@ -129,7 +133,7 @@ fun GameScreen(
         enabled = true
     ) {
         when {
-            uiState.isAnimating ->
+            uiState.isAnimating || resultSubmission.busy ->
                 Unit
 
             uiState.errorMessage != null ->
@@ -292,7 +296,10 @@ fun GameScreen(
                 score = uiState.score,
                 bestScore = uiState.bestScore,
                 onNewGame = onNewGame,
-                onMainMenu = onMainMenu
+                onMainMenu = onMainMenu,
+                onSendResults = onSendResults,
+                resultSubmission = resultSubmission,
+                resultUnavailableReason = resultUnavailableReason
             )
         }
 
@@ -300,7 +307,10 @@ fun GameScreen(
             GameFinishedDialog(
                 score = uiState.score,
                 onNewGame = onNewGame,
-                onMainMenu = onMainMenu
+                onMainMenu = onMainMenu,
+                onSendResults = onSendResults,
+                resultSubmission = resultSubmission,
+                resultUnavailableReason = resultUnavailableReason
             )
         }
     }

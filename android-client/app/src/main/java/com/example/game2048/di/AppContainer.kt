@@ -2,6 +2,7 @@ package com.example.game2048.di
 
 import android.content.Context
 import com.example.game2048.data.auth.ProfileRepository
+import com.example.game2048.data.online.OnlineRepository
 import com.example.game2048.data.auth.AuthRepository
 import com.example.game2048.data.auth.EncryptedSessionStore
 import com.example.game2048.data.auth.SessionManager
@@ -42,6 +43,10 @@ class AppContainer(
 
     val profileRepository: ProfileRepository by lazy {
         ProfileRepository.create(authenticatedHttpClient)
+    }
+
+    val onlineRepository: OnlineRepository by lazy {
+        OnlineRepository.create(database, sessionManager) { authenticatedHttpClient }
     }
 
     val database: GameDatabase by lazy {

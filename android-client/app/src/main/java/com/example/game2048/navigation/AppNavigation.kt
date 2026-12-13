@@ -4,6 +4,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.example.game2048.data.auth.SessionState
+import com.example.game2048.data.online.OnlineRepository
+import com.example.game2048.data.online.sameGeometry
+import com.example.game2048.domain.board.BoardStatus
+import com.example.game2048.ui.online.LeaderboardScreen
+import com.example.game2048.ui.online.LeaderboardViewModel
+import com.example.game2048.ui.online.ResultSubmissionState
+import com.example.game2048.ui.online.ResultSubmissionViewModel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,9 +48,15 @@ fun AppNavigation(
     gameViewModel: GameViewModel = viewModel(),
     boardsViewModel: BoardsViewModel = viewModel(),
     settingsViewModel: SettingsViewModel? = null,
-    sessionManager: SessionManager? = null
+    sessionManager: SessionManager? = null,
+    onlineRepository: OnlineRepository? = null
 ) {
     val navController = rememberNavController()
+    val sessionState = sessionManager?.state?.collectAsStateWithLifecycle()?.value
+    val playerId = (sessionState as? SessionState.SignedIn)?.session?.playerId
+    val openRanking: (String?) -> Unit = { id ->
+        navController.navigate(if (id == null) "leaderboard" else "leaderboard?boardId=${android.net.Uri.encode(id)}")
+    }
 
     val uiState by gameViewModel.uiState
         .collectAsStateWithLifecycle()
@@ -95,7 +109,7 @@ fun AppNavigation(
                         launchSingleTop = true
                     }
                 },
-                onLeaderboard = null,
+                onLeaderboard = if (onlineRepository != null) ({ openRanking(null) }) else null,
                 onSettings = if (settingsViewModel != null) {
                     {
                         navController.navigate(
@@ -119,7 +133,7 @@ fun AppNavigation(
                 onBack = {
                     navController.popBackStack()
                 },
-                customBoards = boardsUiState.myBoards,
+                customBoards = boardsUiState.playableCustomBoards,
                 onPlay = { board ->
                     if (gameViewModel.uiState.value.canContinue) {
                         pendingBoardId = board.id
@@ -132,7 +146,7 @@ fun AppNavigation(
             val pendingBoard: PlayableBoard? =
                 pendingBoardId?.let { id ->
                     StandardBoard.findById(id)
-                        ?: boardsUiState.myBoards.firstOrNull {
+                        ?: boardsUiState.playableCustomBoards.firstOrNull {
                             it.id == id
                         }
                 }
@@ -150,8 +164,22 @@ fun AppNavigation(
             }
         }
 
-        composable(Screen.GAME.route) {
+        composable(Screen.GAME.route) { entry ->
+            val resultVm = onlineRepository?.let { remote ->
+                viewModel<ResultSubmissionViewModel>(viewModelStoreOwner = entry) { ResultSubmissionViewModel(remote) }
+            }
+            val result = resultVm?.state?.collectAsStateWithLifecycle()?.value ?: ResultSubmissionState()
+            val gameBoard = uiState.board
+            val eligible = gameBoard != null && (StandardBoard.findById(gameBoard.id)?.let { sameGeometry(it, gameBoard) } == true ||
+                boardsUiState.playableCustomBoards.any { it.status == BoardStatus.PUBLISHED && sameGeometry(it, gameBoard) })
             GameScreen(
+                resultSubmission = result,
+                resultUnavailableReason = if (onlineRepository == null) null else when {
+                    playerId == null -> "Sign in to send results."
+                    !eligible -> "Only standard and published boards accept scores."
+                    else -> null
+                },
+                onSendResults = if (playerId != null && resultVm != null && eligible) ({ resultVm.submit(gameViewModel.uiState.value, playerId) }) else null,
                 uiState = uiState,
                 onMove = gameViewModel::move,
                 onUndo = gameViewModel::undo,
@@ -183,7 +211,22 @@ fun AppNavigation(
             )
         }
 
+        composable(Screen.LEADERBOARD.route, arguments = listOf(navArgument("boardId") {
+            type = NavType.StringType
+            nullable = true
+            defaultValue = null
+        })) { entry ->
+            if (onlineRepository != null) {
+                val model: LeaderboardViewModel = viewModel(viewModelStoreOwner = entry) { LeaderboardViewModel(onlineRepository) }
+                val boardOptions = StandardBoard.entries +
+                    (boardsUiState.playableCustomBoards.filter { it.status != BoardStatus.DRAFT } + boardsUiState.browseBoards).distinctBy { it.id }
+                LeaderboardScreen(boardOptions, entry.arguments?.getString("boardId"), playerId, model) { navController.popBackStack() }
+            }
+        }
+
         composable(Screen.BOARDS.route) {
+            LaunchedEffect(playerId) { boardsViewModel.refreshMyBoards() }
+            LaunchedEffect(Unit) { boardsViewModel.selectTab(boardsUiState.selectedTab) }
             var pendingPlayBoardId by rememberSaveable {
                 mutableStateOf<String?>(null)
             }
@@ -220,14 +263,21 @@ fun AppNavigation(
                         }
                     }
                 },
-                onDelete = boardsViewModel::requestDelete
+                onDelete = boardsViewModel::requestDelete,
+                onPublish = if (onlineRepository != null) boardsViewModel::publish else null,
+                onHide = if (onlineRepository != null) boardsViewModel::hide else null,
+                onSync = boardsViewModel::refreshMyBoards,
+                onSearch = boardsViewModel::searchBoards,
+                onLoadMore = boardsViewModel::loadMore,
+                onDownload = boardsViewModel::download,
+                onRemoveDownload = boardsViewModel::removeDownload,
+                onLeaderboard = if (onlineRepository != null) ({ openRanking(it.id) }) else null,
+                onDismissOnlineMessage = boardsViewModel::dismissOnlineMessage
             )
 
             val pendingPlayBoard =
                 pendingPlayBoardId?.let { id ->
-                    boardsUiState.myBoards.firstOrNull {
-                        it.id == id
-                    } ?: boardsUiState.browseBoards.firstOrNull {
+                    boardsUiState.playableCustomBoards.firstOrNull {
                         it.id == id
                     }
                 }

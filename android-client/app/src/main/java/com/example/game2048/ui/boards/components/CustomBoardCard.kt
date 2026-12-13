@@ -29,7 +29,9 @@ fun CustomBoardCard(
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onPublish: (() -> Unit)? = null,
-    onHide: (() -> Unit)? = null
+    onHide: (() -> Unit)? = null,
+    onLeaderboard: (() -> Unit)? = null,
+    showOnlineActions: Boolean = false
 ) {
     OutlinedCard(
         modifier = modifier.fillMaxWidth()
@@ -118,6 +120,10 @@ fun CustomBoardCard(
                             Text("Delete")
                         }
                     }
+                    if (showOnlineActions) {
+                        FilledTonalButton(onClick = { onPublish?.invoke() }, enabled = onPublish != null,
+                            modifier = Modifier.fillMaxWidth()) { Text("Publish") }
+                    }
                 }
 
                 BoardStatus.PUBLISHED -> {
@@ -142,6 +148,11 @@ fun CustomBoardCard(
                     ) {
                         Text("Publish")
                     }
+                }
+            }
+            if (onLeaderboard != null && board.status != BoardStatus.DRAFT) {
+                FilledTonalButton(onClick = onLeaderboard, modifier = Modifier.fillMaxWidth()) {
+                    Text("Leaderboard")
                 }
             }
         }

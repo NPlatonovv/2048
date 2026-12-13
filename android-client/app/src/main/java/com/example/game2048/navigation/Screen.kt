@@ -7,5 +7,6 @@ enum class Screen(val route: String) {
 	BOARDS("boards"),
 	BOARD_EDITOR("board_editor"),
 	EDIT_BOARD("edit_board/{boardId}"),
-	SETTINGS("settings")
+	SETTINGS("settings"),
+    LEADERBOARD("leaderboard?boardId={boardId}")
 }

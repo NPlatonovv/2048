@@ -99,7 +99,9 @@ class MainActivity : ComponentActivity() {
 
                                 BoardsViewModel(
                                     repository =
-                                        container.boardRepository
+                                        container.boardRepository,
+                                    online = container.onlineRepository,
+                                    sessions = sessionManager
                                 )
                             }
 
@@ -141,7 +143,8 @@ class MainActivity : ComponentActivity() {
                                         boardsViewModel,
                                     settingsViewModel =
                                         settingsViewModel,
-                                    sessionManager = sessionManager
+                                    sessionManager = sessionManager,
+                                    onlineRepository = container.onlineRepository
                                 )
                             }
 

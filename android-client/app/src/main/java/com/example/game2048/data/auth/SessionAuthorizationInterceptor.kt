@@ -5,6 +5,7 @@ import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
+import java.util.UUID
 
 internal class SessionAuthorizationInterceptor(
     private val origin: HttpUrl,
@@ -16,20 +17,22 @@ internal class SessionAuthorizationInterceptor(
         if (url.scheme != origin.scheme || url.host != origin.host || url.port != origin.port) {
             throw IOException("Unexpected API origin")
         }
-        val active = sessionForRequest()
+        val expected = request.tag(UUID::class.java)
+        val active = sessionForRequest(expected = expected)
         fun authorized(session: AuthSession) = request.newBuilder()
             .header("Authorization", "Bearer ${session.accessToken}").build()
         val response = chain.proceed(authorized(active))
         if (response.code != 401 || request.body?.isOneShot() == true || request.body?.isDuplex() == true) return response
         response.close()
-        val renewed = sessionForRequest(active, true)
+        val renewed = sessionForRequest(active, true, expected)
         return chain.proceed(authorized(renewed))
     }
 
-    private fun sessionForRequest(previous: AuthSession? = null, force: Boolean = false): AuthSession = try {
+    private fun sessionForRequest(previous: AuthSession? = null, force: Boolean = false, expected: UUID? = null): AuthSession = try {
         runBlocking {
             sessions.awaitReady()
             val observed = previous ?: sessions.currentSession() ?: throw IOException("Authentication required")
+            if (expected != null && observed.playerId != expected) throw IOException("Account changed")
             sessions.accessSession(observed, force)
         }
     } catch (e: IOException) {

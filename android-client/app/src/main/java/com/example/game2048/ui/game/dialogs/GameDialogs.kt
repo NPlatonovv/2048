@@ -11,6 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.game2048.ui.online.ResultSubmissionState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -120,7 +125,10 @@ fun GameOverDialog(
     score: Long,
     bestScore: Long,
     onNewGame: () -> Unit,
-    onMainMenu: () -> Unit
+    onMainMenu: () -> Unit,
+    onSendResults: (() -> Unit)? = null,
+    resultSubmission: ResultSubmissionState = ResultSubmissionState(),
+    resultUnavailableReason: String? = null
 ) {
     GameDialog(
         title = "Game Over",
@@ -129,18 +137,16 @@ fun GameOverDialog(
         DialogButton(
             text = "New Game",
             onClick = onNewGame,
-            primary = true
+            primary = true,
+            enabled = !resultSubmission.busy
         )
 
-        DialogButton(
-            text = "Send Results",
-            onClick = {},
-            enabled = false
-        )
+        ResultControls(onSendResults, resultSubmission, resultUnavailableReason)
 
         DialogButton(
             text = "Main Menu",
-            onClick = onMainMenu
+            onClick = onMainMenu,
+            enabled = !resultSubmission.busy
         )
     }
 }
@@ -149,28 +155,45 @@ fun GameOverDialog(
 fun GameFinishedDialog(
     score: Long,
     onNewGame: () -> Unit,
-    onMainMenu: () -> Unit
+    onMainMenu: () -> Unit,
+    onSendResults: (() -> Unit)? = null,
+    resultSubmission: ResultSubmissionState = ResultSubmissionState(),
+    resultUnavailableReason: String? = null
 ) {
     GameDialog(
         title = "Game Finished",
         message = "Final score: $score"
     ) {
-        DialogButton(
-            text = "Send Results",
-            onClick = {},
-            enabled = false
-        )
+        ResultControls(onSendResults, resultSubmission, resultUnavailableReason)
 
         DialogButton(
             text = "New Game",
             onClick = onNewGame,
-            primary = true
+            primary = true,
+            enabled = !resultSubmission.busy
         )
 
         DialogButton(
             text = "Main Menu",
-            onClick = onMainMenu
+            onClick = onMainMenu,
+            enabled = !resultSubmission.busy
         )
+    }
+}
+
+@Composable
+private fun ResultControls(onSend: (() -> Unit)?, state: ResultSubmissionState, unavailableReason: String?) {
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
+    if (onSend == null && !state.sent && unavailableReason != null) Text(unavailableReason,
+        style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+    if (confirming && onSend != null && !state.busy && !state.sent) {
+        Text("Send this score to the online leaderboard?", textAlign = TextAlign.Center)
+        DialogButton("Confirm Send", onClick = { confirming = false; onSend() }, primary = true)
+        DialogButton("Cancel", onClick = { confirming = false })
+    } else {
+        DialogButton(if (state.busy) "Sending..." else if (state.sent) "Results sent" else "Send Results",
+            onClick = { confirming = true }, enabled = onSend != null && !state.busy && !state.sent)
     }
 }
 
