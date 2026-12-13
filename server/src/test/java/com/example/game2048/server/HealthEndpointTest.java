@@ -72,6 +72,6 @@ class HealthEndpointTest {
                 HttpResponse.BodyHandlers.ofString()
         );
 
-        assertEquals(404, response.statusCode());
+        assertEquals(401, response.statusCode());
     }
 }
