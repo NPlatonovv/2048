@@ -1,6 +1,12 @@
 package com.example.game2048.server.security;
 
 import java.util.List;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import com.example.game2048.server.service.PlayerService;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,12 +24,16 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.jwt.secret=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
 @ActiveProfiles("test")
 class SecurityConfigurationTest {
     private static final String BOARDS = "/api/v1/boards";
     private static final String ME = "/api/v1/players/me";
     @Autowired private WebApplicationContext context;
+    @Autowired private AccessTokenService tokens;
+    @Autowired private PlayerService players;
+    @Autowired private JdbcTemplate jdbc;
+    private static final String TEST_KEY = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     private MockMvc mvc;
 
     @BeforeEach
@@ -90,5 +100,66 @@ class SecurityConfigurationTest {
         var result = mvc.perform(get(ME)).andExpect(status().isUnauthorized()).andReturn();
         assertNull(result.getRequest().getSession(false));
         assertNull(result.getResponse().getHeader("Set-Cookie"));
+    }
+
+    @Test
+    void realAccessTokenAuthenticatesExistingPlayer() throws Exception {
+        assertEquals("game2048_test", jdbc.queryForObject("SELECT current_database()", String.class));
+        UUID id = players.getOrCreatePlayer("test-token-" + UUID.randomUUID()).id();
+        try {
+            String token = tokens.issue(id).accessToken();
+            var result = mvc.perform(get(ME).header("Authorization", "Bearer " + token)
+                    .header("X-Player-Id", UUID.randomUUID().toString()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id.toString())).andReturn();
+            assertNull(result.getRequest().getSession(false));
+            assertNull(result.getResponse().getHeader("Set-Cookie"));
+            mvc.perform(get(ME)).andExpect(status().isUnauthorized());
+        } finally {
+            jdbc.update("DELETE FROM players WHERE id = ?", id);
+        }
+    }
+
+    @Test
+    void expiredAccessTokenIsRejected() throws Exception {
+        var past = new AccessTokenService(TEST_KEY, 60,
+                Clock.fixed(Instant.now().minusSeconds(120), ZoneOffset.UTC));
+        mvc.perform(get(ME).header("Authorization", "Bearer " + past.issue(UUID.randomUUID()).accessToken()))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void tokenSignedByAnotherKeyIsRejected() throws Exception {
+        byte[] foreign = new byte[32];
+        var other = new AccessTokenService(Base64.getEncoder().encodeToString(foreign), 3600);
+        mvc.perform(get(ME).header("Authorization", "Bearer " + other.issue(UUID.randomUUID()).accessToken()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void validTokenWithUnknownPlayerReachesService() throws Exception {
+        String token = tokens.issue(UUID.randomUUID()).accessToken();
+        mvc.perform(get(ME).header("Authorization", "bearer " + token))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PLAYER_NOT_FOUND"));
+    }
+
+    @Test
+    void malformedAuthorizationDoesNotFallBackToAnonymous() throws Exception {
+        for (String value : List.of("Bearer", "Bearer ", "Bearer fake-token", "Basic abc", "Bearer a.b.c,d.e.f")) {
+            mvc.perform(get(BOARDS).header("Authorization", value)).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void duplicateAuthorizationHeadersAreRejected() throws Exception {
+        String token = tokens.issue(UUID.randomUUID()).accessToken();
+        mvc.perform(get(ME).header("Authorization", "Bearer " + token, "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void validTokenDoesNotBypassDenyAll() throws Exception {
+        String token = tokens.issue(UUID.randomUUID()).accessToken();
+        mvc.perform(get("/api/v1/unknown/route").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
     }
 }

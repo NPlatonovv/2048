@@ -39,6 +39,11 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
         write(request, response, 403, "ACCESS_DENIED", "Forbidden");
     }
 
+    public void tokenUnavailable(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        write(request, response, 503, "ACCESS_TOKEN_UNAVAILABLE", "Access token service unavailable");
+    }
+
     private void write(HttpServletRequest request, HttpServletResponse response,
             int status, String code, String message) throws IOException {
         if (response.isCommitted()) return;

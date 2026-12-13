@@ -9,8 +9,11 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 import com.example.game2048.server.security.SecurityErrorHandler;
+import com.example.game2048.server.security.AccessTokenService;
+import com.example.game2048.server.security.AccessTokenAuthenticationFilter;
 
 @Configuration
 public class SecurityConfiguration {
@@ -24,7 +27,7 @@ public class SecurityConfiguration {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
-            SecurityErrorHandler errors) throws Exception {
+            SecurityErrorHandler errors, AccessTokenService tokens) throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -37,6 +40,8 @@ public class SecurityConfiguration {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(errors)
                         .accessDeniedHandler(errors))
+                .addFilterBefore(new AccessTokenAuthenticationFilter(tokens, errors),
+                        AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/v1/boards/my", "/api/v1/players/me").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/players/me/nickname").authenticated()
