@@ -366,7 +366,8 @@ fun AppNavigation(
                 onRetry =
                     settingsVm::retryLoading,
                 onDismissError =
-                    settingsVm::dismissError
+                    settingsVm::dismissError,
+                enableGoogleSignIn = true
             )
         }
     }

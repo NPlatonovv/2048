@@ -1,0 +1,57 @@
+package com.example.game2048.data.auth
+
+import com.example.game2048.BuildConfig
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.net.URI
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+class AuthSession(
+    val accessToken: String,
+    val expiresAt: Instant,
+    val playerId: UUID,
+    val nickname: String
+) {
+    override fun toString() = "AuthSession(REDACTED)"
+}
+
+class AuthRepository internal constructor(private val api: AuthApi) {
+    suspend fun login(idToken: String): AuthSession = parseAuthResponse(api.login(GoogleLoginRequest(idToken)))
+
+    companion object {
+        fun create(): AuthRepository {
+            val url = BuildConfig.API_BASE_URL
+            val uri = URI(url)
+            require(uri.host != null && uri.userInfo == null && uri.query == null && uri.fragment == null)
+            require(uri.scheme == "https" || (BuildConfig.DEBUG && uri.scheme == "http"))
+            val http = OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .callTimeout(30, TimeUnit.SECONDS)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+            val api = Retrofit.Builder()
+                .baseUrl(url.trimEnd('/') + "/")
+                .client(http)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build().create(AuthApi::class.java)
+            return AuthRepository(api)
+        }
+    }
+}
+
+internal fun parseAuthResponse(response: AuthResponse): AuthSession {
+    val token = requireNotNull(response.accessToken)
+    require(token.isNotBlank() && token.length <= 4096 && response.tokenType == "Bearer")
+    val expiry = Instant.parse(requireNotNull(response.expiresAt))
+    require(expiry.isAfter(Instant.now()))
+    val player = requireNotNull(response.player)
+    val id = UUID.fromString(requireNotNull(player.id))
+    val nickname = requireNotNull(player.nickname)
+    require(nickname.isNotBlank())
+    return AuthSession(token, expiry, id, nickname)
+}

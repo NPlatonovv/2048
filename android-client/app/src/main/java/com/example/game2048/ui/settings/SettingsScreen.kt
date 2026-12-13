@@ -23,6 +23,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -37,7 +41,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enableGoogleSignIn: Boolean = false
 ) {
 
     Box(
@@ -176,7 +181,7 @@ fun SettingsScreen(
                     MaterialTheme.colorScheme.primary
             )
 
-            AccountSettingsCard()
+            AccountSettingsCard(enableGoogleSignIn = enableGoogleSignIn)
         }
     }
 
@@ -251,8 +256,10 @@ private fun ThemeOption(
 
 @Composable
 private fun AccountSettingsCard(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enableGoogleSignIn: Boolean = false
 ) {
+    var nickname by remember { mutableStateOf<String?>(null) }
 
     OutlinedCard(
         modifier = modifier.fillMaxWidth()
@@ -271,18 +278,18 @@ private fun AccountSettingsCard(
             )
 
             Text(
-                text = "Not signed in",
+                text = if (nickname == null) "Not signed in" else "Login verified",
                 color =
                     MaterialTheme.colorScheme
                         .onSurfaceVariant
             )
 
-            Button(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Sign in with Google")
+            if (enableGoogleSignIn) {
+                GoogleSignInCard { nickname = it }
+            } else {
+                Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+                    Text("Sign in with Google")
+                }
             }
 
             HorizontalDivider()
@@ -294,7 +301,7 @@ private fun AccountSettingsCard(
             )
 
             Text(
-                text = "Not set",
+                text = nickname ?: "Not set",
                 color =
                     MaterialTheme.colorScheme
                         .onSurfaceVariant
