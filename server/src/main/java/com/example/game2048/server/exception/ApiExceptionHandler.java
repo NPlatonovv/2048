@@ -28,6 +28,11 @@ import com.example.game2048.server.dto.response.FieldErrorResponse;
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<Object> invalidRefreshToken(InvalidRefreshTokenException ex, WebRequest request) {
+        return respond(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", "Invalid refresh token", request);
+    }
+
     @ExceptionHandler(InvalidGoogleTokenException.class)
     public ResponseEntity<Object> invalidGoogleToken(InvalidGoogleTokenException ex, WebRequest request) {
         return respond(HttpStatus.UNAUTHORIZED, "INVALID_GOOGLE_TOKEN", "Invalid Google ID token", request);

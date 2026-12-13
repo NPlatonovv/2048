@@ -55,3 +55,5 @@ app:
     jwt:
       secret: ${JWT_SECRET:}
       ttl-seconds: ${JWT_TTL_SECONDS:3600}
+    refresh:
+      ttl-seconds: ${REFRESH_TTL_SECONDS:2592000}

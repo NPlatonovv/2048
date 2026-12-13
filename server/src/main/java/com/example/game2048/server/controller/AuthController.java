@@ -1,6 +1,8 @@
 package com.example.game2048.server.controller;
 
 import com.example.game2048.server.dto.request.GoogleLoginRequest;
+import com.example.game2048.server.dto.request.RefreshTokenRequest;
+import com.example.game2048.server.service.RefreshSessionService;
 import com.example.game2048.server.dto.response.AuthResponse;
 import com.example.game2048.server.service.AuthService;
 import jakarta.validation.Valid;
@@ -16,12 +18,25 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final AuthService service;
 
-    public AuthController(AuthService service) {
+    private final RefreshSessionService sessions;
+
+    public AuthController(AuthService service, RefreshSessionService sessions) {
         this.service = service;
+        this.sessions = sessions;
     }
 
     @PostMapping("/google")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody GoogleLoginRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.login(request));
+    }
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(sessions.rotate(request.refreshToken()));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        sessions.revoke(request.refreshToken());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 }

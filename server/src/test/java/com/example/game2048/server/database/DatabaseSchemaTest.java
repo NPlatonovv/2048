@@ -34,13 +34,14 @@ class DatabaseSchemaTest {
                       'players',
                       'boards',
                       'board_cells',
-                      'leaderboard_entries'
+                      'leaderboard_entries',
+                      'refresh_sessions'
                   )
                 """,
                 Long.class
         );
 
-        assertEquals(4L, count);
+        assertEquals(5L, count);
     }
 
     @Test
@@ -50,13 +51,13 @@ class DatabaseSchemaTest {
                 """
                 SELECT COUNT(*)
                 FROM flyway_schema_history
-                WHERE version IN ('1', '2', '3')
+                WHERE version IN ('1', '2', '3', '4')
                   AND success = TRUE
                 """,
                 Long.class
         );
 
-        assertEquals(3L, count);
+        assertEquals(4L, count);
     }
 
     @Test
