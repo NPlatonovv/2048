@@ -1,5 +1,6 @@
 package com.example.game2048.ui.settings
 
+import com.example.game2048.ui.components.ScreenHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,26 +65,7 @@ fun SettingsScreen(
                 Arrangement.spacedBy(16.dp)
         ) {
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment =
-                    Alignment.CenterVertically,
-                horizontalArrangement =
-                    Arrangement.spacedBy(8.dp)
-            ) {
-
-                TextButton(
-                    onClick = onBack
-                ) {
-                    Text("Back")
-                }
-
-                Text(
-                    text = "Settings",
-                    style =
-                        MaterialTheme.typography.headlineMedium
-                )
-            }
+            ScreenHeader(title = "Settings", onBack = onBack)
 
             Text(
                 text = "Appearance",

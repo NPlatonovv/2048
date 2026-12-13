@@ -32,6 +32,28 @@ class BoardEditorScreenTest {
             BoardEditorViewModel
 
     @Test
+    fun shouldApplySquarePresetAfterConfirmation() {
+        launchEditor()
+        composeTestRule.onNodeWithTag("board_presets").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("9 × 9", substring = false).performClick()
+        composeTestRule.onNodeWithText("Apply", substring = false).performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(81, editorViewModel.uiState.value.cellCount)
+        }
+    }
+
+    @Test
+    fun shouldKeepShapeWhenPresetReplacementCancelled() {
+        launchEditor()
+        composeTestRule.onNodeWithTag("board_presets").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Empty Board", substring = false).performClick()
+        composeTestRule.onNodeWithText("Cancel", substring = false).performClick()
+        composeTestRule.runOnIdle {
+            assertEquals(16, editorViewModel.uiState.value.cellCount)
+        }
+    }
+
+    @Test
     fun shouldDisplayEditor() {
         launchEditor()
 
@@ -911,7 +933,8 @@ class BoardEditorScreenTest {
                     onSave = vm::saveDraft,
                     onBack = onBack,
                     onDismissError = vm::dismissError,
-                    onGridTypeChanged = vm::selectGridType
+                    onGridTypeChanged = vm::selectGridType,
+                    onPresetSelected = vm::applyPreset
                 )
             }
         }

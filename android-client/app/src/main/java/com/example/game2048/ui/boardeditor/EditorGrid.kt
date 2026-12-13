@@ -21,14 +21,23 @@ object EditorGrid {
         }
     }
 
-    private val initialSquare = buildSet {
-        val start = (SQUARE_SIZE - 4) / 2
+    private val initialSquare = squarePreset(4)
 
-        for (y in start until start + 4) {
-            for (x in start until start + 4) {
-                add(CellPosition(x, y))
+    fun squarePreset(size: Int): Set<CellPosition> {
+        require(size in 3..SQUARE_SIZE)
+        val start = (SQUARE_SIZE - size) / 2
+        return buildSet {
+            for (y in start until start + size) {
+                for (x in start until start + size) {
+                    add(CellPosition(x, y))
+                }
             }
         }
+    }
+
+    fun hexagonalPreset(radius: Int): Set<CellPosition> {
+        require(radius in 1..HEXAGONAL_RADIUS)
+        return createHexagonalCells(radius)
     }
 
     private val hexagonalWorkspace =

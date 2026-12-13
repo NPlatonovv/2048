@@ -4,6 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +36,18 @@ import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
 
+    private fun hideStatusBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideStatusBar()
+    }
+
     override fun onCreate(
         savedInstanceState: Bundle?
     ) {
@@ -39,6 +55,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
+        hideStatusBar()
 
         val container =
             (application as Game2048Application)
@@ -78,6 +95,13 @@ class MainActivity : ComponentActivity() {
                     systemDarkTheme = isSystemInDarkTheme()
                 )
 
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
+
             CompositionLocalProvider(
                 LocalGameDarkTheme provides darkTheme
             ) {
@@ -88,76 +112,77 @@ class MainActivity : ComponentActivity() {
 
                     Surface(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .safeDrawingPadding(),
+                            .fillMaxSize(),
                         color =
                             MaterialTheme.colorScheme.background
                     ) {
+                        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
 
-                        val boardsViewModel: BoardsViewModel =
-                            viewModel {
+                            val boardsViewModel: BoardsViewModel =
+                                viewModel {
 
-                                BoardsViewModel(
-                                    repository =
-                                        container.boardRepository,
-                                    online = container.onlineRepository,
-                                    sessions = sessionManager
-                                )
-                            }
-
-                        val gameViewModel: GameViewModel =
-                            viewModel {
-
-                                GameViewModel(
-                                    saveCoordinator =
-                                        container.gameSaveCoordinator,
-                                    restoreOnStartup = true,
-                                    recordReplays = true
-                                )
-                            }
-
-                        val startupState by gameViewModel
-                            .startupState
-                            .collectAsStateWithLifecycle()
-
-                        when {
-
-                            !initialSettingsLoaded -> {
-
-                                Box(
-                                    modifier =
-                                        Modifier.fillMaxSize(),
-                                    contentAlignment =
-                                        Alignment.Center
-                                ) {
-                                    CircularProgressIndicator()
+                                    BoardsViewModel(
+                                        repository =
+                                            container.boardRepository,
+                                        online = container.onlineRepository,
+                                        sessions = sessionManager
+                                    )
                                 }
-                            }
 
-                            startupState ==
-                                    GameStartupState.Ready -> {
+                            val gameViewModel: GameViewModel =
+                                viewModel {
 
-                                AppNavigation(
-                                    gameViewModel =
-                                        gameViewModel,
-                                    boardsViewModel =
-                                        boardsViewModel,
-                                    settingsViewModel =
-                                        settingsViewModel,
-                                    sessionManager = sessionManager,
-                                    onlineRepository = container.onlineRepository
-                                )
-                            }
+                                    GameViewModel(
+                                        saveCoordinator =
+                                            container.gameSaveCoordinator,
+                                        restoreOnStartup = true,
+                                        recordReplays = true
+                                    )
+                                }
 
-                            else -> {
+                            val startupState by gameViewModel
+                                .startupState
+                                .collectAsStateWithLifecycle()
 
-                                GameStartupScreen(
-                                    state = startupState,
-                                    onRetry =
-                                        gameViewModel::retryStartup,
-                                    onDiscard =
-                                        gameViewModel::discardSavedGame
-                                )
+                            when {
+
+                                !initialSettingsLoaded -> {
+
+                                    Box(
+                                        modifier =
+                                            Modifier.fillMaxSize(),
+                                        contentAlignment =
+                                            Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
+                                }
+
+                                startupState ==
+                                        GameStartupState.Ready -> {
+
+                                    AppNavigation(
+                                        gameViewModel =
+                                            gameViewModel,
+                                        boardsViewModel =
+                                            boardsViewModel,
+                                        settingsViewModel =
+                                            settingsViewModel,
+                                        sessionManager = sessionManager,
+                                        onlineRepository = container.onlineRepository
+                                    )
+                                }
+
+                                else -> {
+
+                                    GameStartupScreen(
+                                        state = startupState,
+                                        onRetry =
+                                            gameViewModel::retryStartup,
+                                        onDiscard =
+                                            gameViewModel::discardSavedGame
+                                    )
+                                }
                             }
                         }
                     }

@@ -1,5 +1,6 @@
 package com.example.game2048.ui.boardselection
 
+import com.example.game2048.ui.components.ScreenHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,28 +96,7 @@ fun SelectBoardScreen(
                 .widthIn(max = 600.dp)
                 .fillMaxSize()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = 16.dp,
-                        vertical = 8.dp
-                    ),
-                horizontalArrangement =
-                    Arrangement.spacedBy(12.dp),
-                verticalAlignment =
-                    Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onBack) {
-                    Text("Back")
-                }
-
-                Text(
-                    text = "Select Board",
-                    style =
-                        MaterialTheme.typography.headlineMedium
-                )
-            }
+            ScreenHeader(title = "Select Board", onBack = onBack, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
             PrimaryTabRow(
                 selectedTabIndex = selectedTab

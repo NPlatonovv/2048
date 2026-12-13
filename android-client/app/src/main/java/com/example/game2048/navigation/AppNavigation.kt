@@ -459,6 +459,7 @@ private fun BoardEditorDestination(
             editorViewModel::dismissError,
         onGridTypeChanged =
             editorViewModel::selectGridType,
+        onPresetSelected = editorViewModel::applyPreset,
         onBack = onBack
     )
 }

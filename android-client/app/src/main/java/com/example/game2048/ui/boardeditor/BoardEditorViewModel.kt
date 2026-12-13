@@ -153,6 +153,17 @@ class BoardEditorViewModel(
         }
     }
 
+    fun applyPreset(gridType: GridType, cells: Set<CellPosition>) {
+        _uiState.update { state ->
+            if (!canModify(state) || state.gridType != gridType ||
+                !state.availableCells.containsAll(cells)) {
+                state
+            } else {
+                state.copy(selectedCells = cells.toSet(), errorMessage = null)
+            }
+        }
+    }
+
     fun clearBoard() {
         _uiState.update { state ->
             if (!canModify(state)) {

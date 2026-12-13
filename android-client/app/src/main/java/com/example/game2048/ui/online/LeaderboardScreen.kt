@@ -1,5 +1,6 @@
 package com.example.game2048.ui.online
 
+import com.example.game2048.ui.components.ScreenHeader
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -59,10 +60,7 @@ fun LeaderboardScreen(boards: List<PlayableBoard>, initialId: String?, viewer: U
     val visible = state.takeIf { it.boardId == selected && it.viewer == viewer }
     LaunchedEffect(selected, viewer) { model.load(selected, viewer) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = onBack) { Text("Back") }
-            Text("Leaderboard", style = MaterialTheme.typography.headlineMedium)
-        }
+        ScreenHeader(title = "Leaderboard", onBack = onBack)
         Box {
             OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(boards.firstOrNull { it.id == selected }?.title ?: "Community board", maxLines = 2, overflow = TextOverflow.Ellipsis)

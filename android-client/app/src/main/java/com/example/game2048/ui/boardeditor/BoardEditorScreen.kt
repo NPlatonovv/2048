@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.example.game2048.ui.components.ScreenHeader
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,7 +54,8 @@ fun BoardEditorScreen(
     onBack: () -> Unit,
     onDismissError: () -> Unit,
     onGridTypeChanged: (GridType) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPresetSelected: (GridType, Set<CellPosition>) -> Unit
 ) {
     var showExitConfirmation by rememberSaveable {
         mutableStateOf(false)
@@ -106,30 +110,12 @@ fun BoardEditorScreen(
             verticalArrangement =
                 Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment =
-                    Alignment.CenterVertically,
-                horizontalArrangement =
-                    Arrangement.spacedBy(12.dp)
-            ) {
-                TextButton(
-                    onClick = requestBack,
-                    enabled = enabled
-                ) {
-                    Text("Back")
-                }
-
-                Text(
-                    text = if (uiState.isEditing) {
-                        "Edit Board"
-                    } else {
-                        "Create Board"
-                    },
-                    style =
-                        MaterialTheme.typography.headlineSmall
-                )
-            }
+            ScreenHeader(
+                title = if (uiState.isEditing) "Edit Board" else "Create Board",
+                onBack = requestBack,
+                enabled = enabled,
+                titleStyle = MaterialTheme.typography.headlineSmall
+            )
 
             OutlinedTextField(
                 value = uiState.name,
@@ -205,6 +191,13 @@ fun BoardEditorScreen(
                     }
                 }
             }
+
+            BoardPresetMenu(
+                gridType = uiState.gridType,
+                selectedCells = uiState.selectedCells,
+                enabled = enabled,
+                onApply = onPresetSelected
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -531,4 +524,68 @@ private fun BoardPreviewDialog(
             }
         }
     )
+}
+
+@Composable
+private fun BoardPresetMenu(
+    gridType: GridType,
+    selectedCells: Set<CellPosition>,
+    enabled: Boolean,
+    onApply: (GridType, Set<CellPosition>) -> Unit
+) {
+    val presets = remember(gridType) {
+        listOf("Empty Board" to emptySet<CellPosition>()) + when (gridType) {
+            GridType.SQUARE -> (3..EditorGrid.SQUARE_SIZE).map { size ->
+                "$size × $size" to EditorGrid.squarePreset(size)
+            }
+            GridType.HEXAGONAL -> (1..EditorGrid.HEXAGONAL_RADIUS).map { radius ->
+                val cells = EditorGrid.hexagonalPreset(radius)
+                "Radius $radius (${cells.size} cells)" to cells
+            }
+        }
+    }
+    var expanded by remember(gridType) { mutableStateOf(false) }
+    var pending by remember(gridType, selectedCells) {
+        mutableStateOf<Pair<String, Set<CellPosition>>?>(null)
+    }
+    val current = presets.firstOrNull { it.second == selectedCells }?.first ?: "Custom"
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().testTag("board_presets")
+        ) {
+            Text("Preset: $current ▾")
+        }
+        DropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
+            presets.forEach { preset ->
+                DropdownMenuItem(
+                    text = { Text(preset.first) },
+                    onClick = {
+                        expanded = false
+                        if (preset.second != selectedCells) {
+                            if (selectedCells.isEmpty()) onApply(gridType, preset.second)
+                            else pending = preset
+                        }
+                    }
+                )
+            }
+        }
+    }
+    pending?.let { preset ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Replace board shape?") },
+            text = { Text("Apply ${preset.first}? The current selection of cells will be replaced.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pending = null
+                    if (enabled) onApply(gridType, preset.second)
+                }, enabled = enabled) { Text("Apply") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pending = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
