@@ -9,13 +9,14 @@ import java.util.UUID
 class AuthResponseTest {
     private val id = UUID.randomUUID().toString()
     private fun response(token: String? = "test-token", expiry: String = Instant.now().plusSeconds(600).toString()) =
-        AuthResponse(token, "Bearer", expiry, PlayerResponse(id, "Player", null))
+        AuthResponse(token, "Bearer", expiry, PlayerResponse(id, "Player", null), "r".repeat(43), Instant.now().plusSeconds(86400).toString())
 
     @Test fun mapsValidResponse() {
         val session = parseAuthResponse(response())
         assertEquals(UUID.fromString(id), session.playerId)
         assertEquals("Player", session.nickname)
         assertEquals("test-token", session.accessToken)
+        assertEquals("r".repeat(43), session.refreshToken)
     }
 
     @Test(expected = IllegalArgumentException::class) fun rejectsMissingToken() {
@@ -24,6 +25,10 @@ class AuthResponseTest {
 
     @Test(expected = IllegalArgumentException::class) fun rejectsExpiredToken() {
         parseAuthResponse(response(expiry = Instant.EPOCH.toString()))
+    }
+
+    @Test(expected = IllegalArgumentException::class) fun rejectsMissingRefreshToken() {
+        parseAuthResponse(AuthResponse("test-token", "Bearer", Instant.now().plusSeconds(600).toString(), PlayerResponse(id, "Player", null)))
     }
 
     @Test fun doesNotPrintToken() {

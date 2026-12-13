@@ -31,7 +31,8 @@ class AppContainer(
     )
 
     val sessionManager: SessionManager by lazy {
-        SessionManager(EncryptedSessionStore(applicationContext), applicationScope)
+        SessionManager(EncryptedSessionStore(applicationContext), applicationScope,
+            refresh = { AuthRepository.create().refresh(it) })
     }
 
     val authenticatedHttpClient by lazy {

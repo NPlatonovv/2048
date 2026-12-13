@@ -14,7 +14,9 @@ class AuthSession(
     val accessToken: String,
     val expiresAt: Instant,
     val playerId: UUID,
-    val nickname: String
+    val nickname: String,
+    val refreshToken: String? = null,
+    val refreshExpiresAt: Instant? = null
 ) {
     override fun toString() = "AuthSession(REDACTED)"
 }
@@ -22,10 +24,17 @@ class AuthSession(
 class AuthRepository internal constructor(private val api: AuthApi) {
     suspend fun login(idToken: String): AuthSession = parseAuthResponse(api.login(GoogleLoginRequest(idToken)))
 
+    suspend fun refresh(token: String): AuthSession = parseAuthResponse(api.refresh(RefreshTokenRequest(token)))
+
+    suspend fun logout(token: String) {
+        val response = api.logout(RefreshTokenRequest(token))
+        if (!response.isSuccessful) throw retrofit2.HttpException(response)
+    }
+
     companion object {
         fun create(): AuthRepository {
             val url = validatedBaseUrl()
-            val http = httpBuilder().build()
+            val http = httpBuilder().retryOnConnectionFailure(false).build()
             val api = Retrofit.Builder()
                 .baseUrl(url)
                 .client(http)
@@ -35,7 +44,7 @@ class AuthRepository internal constructor(private val api: AuthApi) {
         }
 
         internal fun authenticatedClient(sessions: SessionManager): OkHttpClient = httpBuilder()
-            .addInterceptor(SessionAuthorizationInterceptor(validatedBaseUrl().toHttpUrl(), sessions::currentSession))
+            .addInterceptor(SessionAuthorizationInterceptor(validatedBaseUrl().toHttpUrl(), sessions))
             .build()
 
         private fun validatedBaseUrl(): String {
@@ -64,5 +73,9 @@ internal fun parseAuthResponse(response: AuthResponse): AuthSession {
     val id = UUID.fromString(requireNotNull(player.id))
     val nickname = requireNotNull(player.nickname)
     require(nickname.isNotBlank())
-    return AuthSession(token, expiry, id, nickname)
+    val refresh = requireNotNull(response.refreshToken)
+    require(refresh.matches(Regex("[A-Za-z0-9_-]{43}")))
+    val refreshExpiry = Instant.parse(requireNotNull(response.refreshExpiresAt))
+    require(refreshExpiry.isAfter(Instant.now()))
+    return AuthSession(token, expiry, id, nickname, refresh, refreshExpiry)
 }

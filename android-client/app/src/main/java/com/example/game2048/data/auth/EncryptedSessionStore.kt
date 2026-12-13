@@ -40,6 +40,8 @@ internal class EncryptedSessionStore(
         val json = JSONObject().put("token", session.accessToken)
             .put("expiresAt", session.expiresAt.toString())
             .put("playerId", session.playerId.toString()).put("nickname", session.nickname)
+            .put("refreshToken", session.refreshToken)
+            .put("refreshExpiresAt", session.refreshExpiresAt?.toString())
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key(true))
         cipher.updateAAD(byteArrayOf(1))
@@ -66,7 +68,11 @@ internal class EncryptedSessionStore(
         val token = json.getString("token")
         val nickname = json.getString("nickname")
         require(token.isNotBlank() && token.length <= 4096 && nickname.isNotBlank() && nickname.length <= 50)
-        return AuthSession(token, Instant.parse(json.getString("expiresAt")), UUID.fromString(json.getString("playerId")), nickname)
+        val refresh = if (json.has("refreshToken")) json.getString("refreshToken") else null
+        val refreshExpiry = if (json.has("refreshExpiresAt")) Instant.parse(json.getString("refreshExpiresAt")) else null
+        require((refresh == null) == (refreshExpiry == null))
+        require(refresh == null || refresh.matches(Regex("[A-Za-z0-9_-]{43}")))
+        return AuthSession(token, Instant.parse(json.getString("expiresAt")), UUID.fromString(json.getString("playerId")), nickname, refresh, refreshExpiry)
     }
 
     override fun clear() {

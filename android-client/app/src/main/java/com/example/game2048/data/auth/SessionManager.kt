@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Duration
+import java.io.IOException
+import retrofit2.HttpException
 
 sealed interface SessionState {
     data object Loading : SessionState
@@ -25,7 +27,8 @@ sealed interface SessionState {
 class SessionManager internal constructor(
     private val store: SessionStore,
     private val scope: CoroutineScope,
-    private val clock: Clock = Clock.systemUTC()
+    private val clock: Clock = Clock.systemUTC(),
+    private val refresh: suspend (String) -> AuthSession = { throw IOException("Refresh unavailable") }
 ) {
     private val mutex = Mutex()
     private val mutableState = MutableStateFlow<SessionState>(SessionState.Loading)
@@ -76,7 +79,50 @@ class SessionManager internal constructor(
         }
     }
 
-    private fun isValid(session: AuthSession) = session.expiresAt.isAfter(clock.instant())
+    private fun isValid(session: AuthSession) = session.expiresAt.isAfter(clock.instant()) ||
+        (session.refreshToken != null && session.refreshExpiresAt?.isAfter(clock.instant()) == true)
+
+    private fun accessValid(session: AuthSession) = session.expiresAt.isAfter(clock.instant())
+
+    private fun sessionDeadline(session: AuthSession) = maxOf(session.expiresAt, session.refreshExpiresAt ?: session.expiresAt)
+
+    internal suspend fun accessSession(observed: AuthSession, force: Boolean = false): AuthSession {
+        awaitReady()
+        return mutex.withLock {
+            val active = currentSession() ?: throw IOException("Authentication required")
+            if (active.playerId != observed.playerId) throw IOException("Account changed")
+            if (accessValid(active) && (!force || active !== observed)) return@withLock active
+            val token = active.refreshToken
+            if (token == null || active.refreshExpiresAt?.isAfter(clock.instant()) != true) {
+                clearLocked()
+                throw IOException("Sign in required")
+            }
+            // Rotation and durable save must complete together, even if the caller is cancelled.
+            withContext(NonCancellable) {
+                val updated = try {
+                    refresh(token)
+                } catch (e: HttpException) {
+                    if (e.code() == 401) clearLocked()
+                    throw IOException("Session refresh failed (HTTP ${e.code()})", e)
+                }
+                if (updated.playerId != active.playerId || !accessValid(updated) ||
+                    updated.refreshToken == null || updated.refreshToken == token ||
+                    updated.refreshExpiresAt?.isAfter(clock.instant()) != true) {
+                    clearLocked()
+                    throw IOException("Invalid refreshed session")
+                }
+                try {
+                    withContext(Dispatchers.IO) { store.save(updated) }
+                } catch (e: Exception) {
+                    // The previous refresh token was already consumed by the server.
+                    clearLocked()
+                    throw IOException("Could not save refreshed session", e)
+                }
+                publish(updated)
+                updated
+            }
+        }
+    }
 
     private suspend fun clearLocked() {
         mutableState.value = SessionState.SignedOut()
@@ -93,7 +139,7 @@ class SessionManager internal constructor(
         mutableState.value = SessionState.SignedIn(session)
         expiryJob = scope.launch {
             while (isValid(session)) {
-                delay(Duration.between(clock.instant(), session.expiresAt).toMillis().coerceIn(1, 60_000))
+                delay(Duration.between(clock.instant(), sessionDeadline(session)).toMillis().coerceIn(1, 60_000))
             }
             mutex.withLock {
                 if ((state.value as? SessionState.SignedIn)?.session === session && !isValid(session)) {

@@ -18,7 +18,7 @@ class EncryptedSessionStoreTest {
         val alias = "game2048.test.$id"
         val store = EncryptedSessionStore(context, file, alias)
         try {
-            val session = AuthSession("unique-secret-test-token", Instant.now().plusSeconds(600), UUID.randomUUID(), "Player")
+            val session = AuthSession("unique-secret-test-token", Instant.now().plusSeconds(600), UUID.randomUUID(), "Player", "r".repeat(43), Instant.now().plusSeconds(86400))
             store.save(session)
             assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains(session.accessToken))
             val restored = EncryptedSessionStore(context, file, alias).load()!!
@@ -26,6 +26,9 @@ class EncryptedSessionStoreTest {
             assertEquals(session.playerId, restored.playerId)
             assertEquals(session.expiresAt, restored.expiresAt)
             assertEquals(session.nickname, restored.nickname)
+            assertEquals(session.refreshToken, restored.refreshToken)
+            assertEquals(session.refreshExpiresAt, restored.refreshExpiresAt)
+            assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains(session.refreshToken!!))
             val bytes = file.readBytes()
             bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
             file.writeBytes(bytes)

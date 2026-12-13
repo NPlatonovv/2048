@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,20 @@ internal fun GoogleSignInCard(sessions: SessionManager, state: SessionState) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val configured = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank() && activity != null
+    val active = (state as? SessionState.SignedIn)?.session
+    LaunchedEffect(active) {
+        if (active != null && !active.expiresAt.isAfter(java.time.Instant.now())) {
+            try {
+                sessions.accessSession(active)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = "Session renewal unavailable. Try again when online."
+            }
+        } else if (active != null) {
+            message = null
+        }
+    }
     Button(
         onClick = {
             if (!busy && activity != null) {
