@@ -46,3 +46,9 @@ logging:
     root: INFO
     org.hibernate.SQL: WARN
     org.hibernate.orm.jdbc.bind: "OFF"
+
+
+app:
+  auth:
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
